@@ -6,6 +6,7 @@ import com.planetstudios.essentials.hud.HudWidgetRenderer;
 import com.planetstudios.essentials.config.ServerProfileManager;
 import com.planetstudios.essentials.rendering.ChunkSchedulingPolicy;
 import com.planetstudios.essentials.rendering.space.SpaceRendererCaptureRuntime;
+import com.planetstudios.essentials.rendering.space.SpaceRendererSectionUniformBufferRuntime;
 import com.planetstudios.essentials.rendering.space.SpaceRendererTerrainPipelines;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainChunkLifecycleEvents;
 import com.planetstudios.essentials.textures.TextureAssetCatalog;
@@ -62,6 +63,7 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             record(DiagnosticEventType.CLIENT_STOPPING);
             SpaceRendererCaptureRuntime.shutdown();
+            RenderSystem.queueFencedTask(SpaceRendererSectionUniformBufferRuntime::shutdown);
             TextureGpuRegistrar.shutdown(client);
             TEXTURE_ASSETS.clear();
             TEXTURE_DECODER.close();
