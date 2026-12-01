@@ -15,12 +15,13 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - Vanilla render-group snapshots for attachments, atlas/lightmap, default uniforms, per-layer pipelines, explicit color/depth clear options, and viewport/scissor state revalidation at submission.
 - Per-layer fixed-function pipeline parity diagnostics comparing depth, blend, culling, write masks, polygon mode, logic ops, and polygon offset; mismatches are reported by native layer and must retain vanilla fallback.
 - Captured-state group submission API and a live, fail-closed render-group preflight hook that captures the active vanilla pass, validates target identity plus unchanged viewport/scissor state, checks exact vanilla draw identity coverage within every group layer, revalidates atlas/lightmap texture and sampler identity, and publishes missing-resource and fixed-function mismatch diagnostics.
+- The live preflight exposes its validated pass snapshot only as a render-thread, callback-scoped borrowed reference; every new group preflight clears the previous reference before attempting capture, preventing stale snapshot reuse.
 - A separately tested replacement-decision policy: skipped/pre-submission failures preserve vanilla; completed submissions cancel vanilla; indeterminate post-submission failures also cancel vanilla to avoid duplicate draws. This policy is not yet connected to the live hook.
 
 ## Remaining work before replacement
 
 1. Complete backend-state parity, including state not represented by the public RenderPass API.
-2. Connect the live preflight to submission only after the renderer has a persistent, device-aware section-uniform buffer, live camera coordinates, and verified whole-group cancellation behavior. The live hook currently captures and assesses the group but deliberately never cancels vanilla.
+2. Connect the callback-scoped validated snapshot to submission only after the renderer has a persistent, device-aware section-uniform buffer, live camera coordinates, and verified whole-group cancellation behavior. The live hook currently captures and assesses the group but deliberately never cancels vanilla.
 3. Connect section snapshot creation to every supported chunk rebuild/change path and verify stale-result invalidation under world transitions.
 4. Preserve all vanilla terrain semantics: fog, overlays, lightmap behavior, animated textures, model layers, fluids, resource packs, and special blocks.
 5. Validate visual parity on supported GPU drivers and with ordinary Fabric mods before enabling replacement by default.

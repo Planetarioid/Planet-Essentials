@@ -25,6 +25,8 @@ import java.util.IdentityHashMap;
 public final class SpaceRendererRenderGroupBridge {
     private static volatile Preflight lastPreflight =
             new Preflight(0, 0, FallbackReason.NOT_OBSERVED, false);
+    /** Borrowed snapshot for the currently executing render-group callback only. */
+    private static volatile SpaceRendererVanillaPassSnapshot lastValidatedSnapshot;
 
     private SpaceRendererRenderGroupBridge() {}
 
@@ -35,6 +37,8 @@ public final class SpaceRendererRenderGroupBridge {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(group, "group");
         Objects.requireNonNull(blockAtlasSampler, "blockAtlasSampler");
+        // Never let a failed preflight expose a snapshot from a previous group/frame.
+        lastValidatedSnapshot = null;
 
         SpaceRendererDrawPlan groupPlan =
                 SpaceRendererCaptureRuntime.currentDrawPlanForGroup(group);
@@ -70,6 +74,9 @@ public final class SpaceRendererRenderGroupBridge {
             SpaceRendererVanillaPassSnapshot snapshot =
                     SpaceRendererVanillaPassSnapshot.capture(input, group, blockAtlasSampler);
             snapshot.validateCurrent(RenderSystem.getDevice(), input, blockAtlasSampler);
+            // Publish only after identity and live target/viewport/scissor checks succeed.
+            // The next preflight invalidates this borrowed reference.
+            lastValidatedSnapshot = snapshot;
             SpaceRendererVanillaPassSnapshot.CapturedStateReadinessReport report =
                     snapshot.assessCapturedStateReadiness();
             FallbackReason reason = report.capturedStateMatches()
@@ -129,6 +136,17 @@ public final class SpaceRendererRenderGroupBridge {
     /** Last immutable result for diagnostics; does not own GPU resources. */
     public static Preflight lastPreflight() {
         return lastPreflight;
+    }
+
+    /**
+     * Returns the validated snapshot for the current render-group callback.
+     * This is a borrowed, render-thread-only reference: callers must consume it
+     * synchronously before the next preflight. It is null after any failed
+     * preflight and does not imply that runtime parity has been proven.
+     */
+    public static SpaceRendererVanillaPassSnapshot lastValidatedSnapshot() {
+        RenderSystem.assertOnRenderThread();
+        return lastValidatedSnapshot;
     }
 
     public enum FallbackReason {
