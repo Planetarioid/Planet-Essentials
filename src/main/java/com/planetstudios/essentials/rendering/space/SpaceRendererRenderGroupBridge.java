@@ -149,6 +149,41 @@ public final class SpaceRendererRenderGroupBridge {
         return lastValidatedSnapshot;
     }
 
+    /**
+     * Builds a callback-scoped submission context from the exact frame, camera,
+     * pass snapshot, and persistent uniform arena validated for this group.
+     * This prepares resources only; it does not submit or cancel vanilla.
+     */
+    public static SubmissionContext currentSubmissionContext() {
+        RenderSystem.assertOnRenderThread();
+        Preflight preflight = lastPreflight;
+        SpaceRendererVanillaPassSnapshot snapshot = lastValidatedSnapshot;
+        if (snapshot == null || !preflight.snapshotValidated()
+                || preflight.frameSequence() != snapshot.frameSequence()) return null;
+        SpaceRendererCaptureRuntime.CameraPosition camera =
+                SpaceRendererCaptureRuntime.currentCameraPosition();
+        if (camera.frameSequence() != preflight.frameSequence()) return null;
+        SpaceRendererDrawPlan plan = SpaceRendererCaptureRuntime.currentDrawPlanForGroup(snapshot.group());
+        if (plan.frameSequence() != preflight.frameSequence() || !plan.isReady()) return null;
+        SpaceRendererSectionUniformBuffer uniforms = SpaceRendererSectionUniformBufferRuntime.acquire();
+        return new SubmissionContext(plan, snapshot, uniforms, camera.x(), camera.y(), camera.z());
+    }
+
+    public record SubmissionContext(SpaceRendererDrawPlan plan,
+            SpaceRendererVanillaPassSnapshot snapshot,
+            SpaceRendererSectionUniformBuffer sectionUniforms,
+            double cameraX, double cameraY, double cameraZ) {
+        public SubmissionContext {
+            Objects.requireNonNull(plan, "plan");
+            Objects.requireNonNull(snapshot, "snapshot");
+            Objects.requireNonNull(sectionUniforms, "sectionUniforms");
+            if (plan.frameSequence() != snapshot.frameSequence()
+                    || !Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)) {
+                throw new IllegalArgumentException("Submission context contains mismatched frame resources");
+            }
+        }
+    }
+
     public enum FallbackReason {
         NOT_OBSERVED,
         FRAME_NOT_READY,

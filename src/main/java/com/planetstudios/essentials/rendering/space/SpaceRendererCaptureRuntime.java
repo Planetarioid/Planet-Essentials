@@ -45,6 +45,7 @@ public final class SpaceRendererCaptureRuntime {
     private static final SpaceRendererGpuCache GPU_CACHE = new SpaceRendererGpuCache();
     private static volatile SpaceRendererFrameSnapshot currentFrame = SpaceRendererFrameSnapshot.empty(1);
     private static volatile SpaceRendererDrawPlan currentDrawPlan = SpaceRendererDrawPlan.empty(1);
+    private static volatile CameraPosition currentCameraPosition = new CameraPosition(0.0, 0.0, 0.0, 1);
     private static final List<SpaceRendererSortedIndexBuffer> SORTED_INDEX_BUFFERS = new ArrayList<>();
     private static long sortedIndexBytes;
     private static volatile boolean closed;
@@ -193,6 +194,7 @@ public final class SpaceRendererCaptureRuntime {
             double cameraX, double cameraY, double cameraZ) {
         RenderSystem.assertOnRenderThread();
         long sequence = FRAME_SEQUENCE.incrementAndGet();
+        currentCameraPosition = new CameraPosition(cameraX, cameraY, cameraZ, sequence);
         closeSortedIndexBuffers();
         if (sequence <= 0) throw new IllegalStateException("Space Renderer frame sequence exhausted");
         currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
@@ -329,6 +331,17 @@ public final class SpaceRendererCaptureRuntime {
     }
 
     public static SpaceRendererFrameSnapshot currentFrameSnapshot() { return currentFrame; }
+
+    /** Camera coordinates captured atomically with the current visible terrain frame. */
+    public static CameraPosition currentCameraPosition() { return currentCameraPosition; }
+
+    public record CameraPosition(double x, double y, double z, long frameSequence) {
+        public CameraPosition {
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || frameSequence <= 0) {
+                throw new IllegalArgumentException("Invalid Space Renderer camera snapshot");
+            }
+        }
+    }
 
     /** Immutable validated draw batches for the current frame; not yet submitted to a render pass. */
     public static SpaceRendererDrawPlan currentDrawPlan() { return currentDrawPlan; }
