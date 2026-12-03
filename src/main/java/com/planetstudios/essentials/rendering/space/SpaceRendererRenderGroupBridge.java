@@ -158,13 +158,13 @@ public final class SpaceRendererRenderGroupBridge {
         RenderSystem.assertOnRenderThread();
         Preflight preflight = lastPreflight;
         SpaceRendererVanillaPassSnapshot snapshot = lastValidatedSnapshot;
-        if (snapshot == null || !preflight.snapshotValidated()
-                || preflight.frameSequence() != snapshot.frameSequence()) return null;
+        if (snapshot == null || !preflight.snapshotValidated()) return null;
         SpaceRendererCaptureRuntime.CameraPosition camera =
                 SpaceRendererCaptureRuntime.currentCameraPosition();
         if (camera.frameSequence() != preflight.frameSequence()) return null;
         SpaceRendererDrawPlan plan = SpaceRendererCaptureRuntime.currentDrawPlanForGroup(snapshot.group());
-        if (plan.frameSequence() != preflight.frameSequence() || !plan.isReady()) return null;
+        if (plan.frameSequence() != preflight.frameSequence() || !plan.isReady()
+                || snapshot.group() == null) return null;
         SpaceRendererSectionUniformBuffer uniforms = SpaceRendererSectionUniformBufferRuntime.acquire();
         return new SubmissionContext(plan, snapshot, uniforms, camera.x(), camera.y(), camera.z());
     }
@@ -177,7 +177,7 @@ public final class SpaceRendererRenderGroupBridge {
             Objects.requireNonNull(plan, "plan");
             Objects.requireNonNull(snapshot, "snapshot");
             Objects.requireNonNull(sectionUniforms, "sectionUniforms");
-            if (plan.frameSequence() != snapshot.frameSequence()
+            if (!plan.isReady()
                     || !Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)) {
                 throw new IllegalArgumentException("Submission context contains mismatched frame resources");
             }
