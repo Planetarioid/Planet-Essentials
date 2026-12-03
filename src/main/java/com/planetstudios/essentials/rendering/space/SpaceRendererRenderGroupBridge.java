@@ -149,6 +149,60 @@ public final class SpaceRendererRenderGroupBridge {
         return lastValidatedSnapshot;
     }
 
+    /** System property required to opt into the not-yet-runtime-verified live renderer. */
+    public static final String EXPERIMENTAL_REPLACEMENT_PROPERTY =
+            "planetessentials.spaceRenderer.experimentalReplacement";
+
+    private static volatile SpaceRendererDrawExecutor.SubmissionAttempt lastSubmissionAttempt;
+
+    /**
+     * Attempts a complete native-group submission only when explicitly enabled.
+     * Returns true whenever vanilla must be cancelled: successful submission or
+     * an indeterminate post-submission failure. Safe pre-submit failures retain
+     * vanilla rendering. This switch is for developer validation, not a release default.
+     */
+    public static boolean tryExperimentalReplacement(ChunkSectionsToRender input,
+            ChunkSectionLayerGroup group, GpuSampler blockAtlasSampler) {
+        RenderSystem.assertOnRenderThread();
+        if (!Boolean.getBoolean(EXPERIMENTAL_REPLACEMENT_PROPERTY)) return false;
+
+        Preflight preflight = lastPreflight;
+        if (!preflight.snapshotValidated()
+                || preflight.fallbackReason() != FallbackReason.RUNTIME_PARITY_UNVERIFIED) {
+            return false;
+        }
+
+        SubmissionContext context;
+        try {
+            context = currentSubmissionContext();
+            if (context == null || context.snapshot().group() != group) return false;
+            context.snapshot().validateCurrent(RenderSystem.getDevice(), input, blockAtlasSampler);
+        } catch (RuntimeException validationFailure) {
+            return false;
+        }
+
+        SpaceRendererDrawExecutor.SubmissionAttempt attempt =
+                SpaceRendererDrawExecutor.attemptCapturedGroup(
+                        context.plan(), context.snapshot(), context.sectionUniforms(),
+                        context.cameraX(), context.cameraY(), context.cameraZ());
+        lastSubmissionAttempt = attempt;
+        if (attempt.state() == SpaceRendererSubmissionGuard.State.FAILED_AFTER_SUBMISSION) {
+            com.planetstudios.essentials.PlanetEssentials.LOGGER.error(
+                    "Space Renderer group submission became indeterminate; cancelling vanilla to avoid duplicate terrain. Frame {}: {}",
+                    attempt.frameSequence(), attempt.failureMessage());
+        } else if (attempt.state() == SpaceRendererSubmissionGuard.State.FAILED_BEFORE_SUBMISSION) {
+            com.planetstudios.essentials.PlanetEssentials.LOGGER.warn(
+                    "Space Renderer group submission failed before GPU submission; retaining vanilla. Frame {}: {}",
+                    attempt.frameSequence(), attempt.failureMessage());
+        }
+        return !attempt.vanillaFallbackSafe();
+    }
+
+    /** Last terminal experimental submission result, for diagnostics only. */
+    public static SpaceRendererDrawExecutor.SubmissionAttempt lastSubmissionAttempt() {
+        return lastSubmissionAttempt;
+    }
+
     /**
      * Builds a callback-scoped submission context from the exact frame, camera,
      * pass snapshot, and persistent uniform arena validated for this group.

@@ -19,8 +19,11 @@ public abstract class ChunkSectionsToRenderMixin {
     private void planetEssentials$beginTerrainRenderGroup(
             ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo callback) {
         if (!ShaderPackRuntime.isEnabled()) {
-            SpaceRendererRenderGroupBridge.preflight(
-                    (ChunkSectionsToRender) (Object) this, group, sampler);
+            ChunkSectionsToRender input = (ChunkSectionsToRender) (Object) this;
+            SpaceRendererRenderGroupBridge.preflight(input, group, sampler);
+            if (SpaceRendererRenderGroupBridge.tryExperimentalReplacement(input, group, sampler)) {
+                callback.cancel();
+            }
             return;
         }
         PrismTerrainRenderGroupBoundary.begin((ChunkSectionsToRender) (Object) this, group, sampler);
