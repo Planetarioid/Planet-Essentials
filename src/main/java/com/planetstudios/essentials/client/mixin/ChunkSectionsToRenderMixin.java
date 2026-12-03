@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Leaves vanilla terrain rendering entirely untouched unless Prism is actively selected. */
+/** Keeps vanilla authoritative unless Prism or the explicit Space Renderer experiment is selected. */
 @Mixin(ChunkSectionsToRender.class)
 public abstract class ChunkSectionsToRenderMixin {
     @Inject(method = "renderGroup", at = @At("HEAD"), cancellable = true)

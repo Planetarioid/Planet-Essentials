@@ -17,9 +17,9 @@ import java.util.Objects;
  * Submits a preflighted Space Renderer visible-frame plan through the native
  * terrain pipelines. The caller owns the render pass, target, and texture views.
  *
- * <p>This class intentionally does not activate vanilla terrain replacement.
- * It is an explicit submission primitive so the frame hook can be connected
- * only after render-target and texture lifecycle integration is validated.</p>
+ * <p>The live render-group hook can invoke this executor through an explicit
+ * experimental opt-in. The default configuration leaves vanilla in control
+ * until in-game visual parity and performance have been verified.</p>
  */
 public final class SpaceRendererDrawExecutor {
     private static final String BLOCK_ATLAS_SAMPLER = "Sampler0";

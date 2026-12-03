@@ -14,8 +14,8 @@ import java.util.List;
  * Native Minecraft pipelines for Space Renderer terrain.
  *
  * <p>Registration is deliberately separate from the Prism shader-pack runtime.
- * These pipelines are not used for terrain submission yet; vanilla remains the
- * active terrain renderer until the independent draw executor is complete.</p>
+ * The independent draw executor uses these pipelines only through the guarded
+ * experimental live-submission path; vanilla remains the release default.</p>
  */
 public final class SpaceRendererTerrainPipelines {
     private static final String NAMESPACE = "planet_essentials";

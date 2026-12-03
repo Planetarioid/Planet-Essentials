@@ -39,6 +39,7 @@ public final class SpaceRendererRenderGroupBridge {
         Objects.requireNonNull(blockAtlasSampler, "blockAtlasSampler");
         // Never let a failed preflight expose a snapshot from a previous group/frame.
         lastValidatedSnapshot = null;
+        lastSubmissionAttempt = null;
 
         SpaceRendererDrawPlan groupPlan =
                 SpaceRendererCaptureRuntime.currentDrawPlanForGroup(group);
@@ -217,8 +218,7 @@ public final class SpaceRendererRenderGroupBridge {
                 SpaceRendererCaptureRuntime.currentCameraPosition();
         if (camera.frameSequence() != preflight.frameSequence()) return null;
         SpaceRendererDrawPlan plan = SpaceRendererCaptureRuntime.currentDrawPlanForGroup(snapshot.group());
-        if (plan.frameSequence() != preflight.frameSequence() || !plan.isReady()
-                || snapshot.group() == null) return null;
+        if (plan.frameSequence() != preflight.frameSequence() || !plan.isReady()) return null;
         SpaceRendererSectionUniformBuffer uniforms = SpaceRendererSectionUniformBufferRuntime.acquire();
         return new SubmissionContext(plan, snapshot, uniforms, camera.x(), camera.y(), camera.z());
     }
