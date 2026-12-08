@@ -39,6 +39,37 @@ class SpaceRendererFluidMesherTest {
         assertTrue(side.a().v() >= flowing.v0() && side.a().v() <= flowing.v1());
     }
 
+
+    @Test
+    void usesOptionalOverlaySpriteForSidesBehindOccludingTransparentBlocks() {
+        var atlas = "minecraft:textures/atlas/blocks.png";
+        var still = new SpaceRendererSectionSnapshot.FluidSprite(atlas, 0.0f, 0.0f, 0.25f, 0.25f);
+        var flowing = new SpaceRendererSectionSnapshot.FluidSprite(atlas, 0.25f, 0.25f, 0.5f, 0.5f);
+        var overlay = new SpaceRendererSectionSnapshot.FluidSprite(atlas, 0.5f, 0.5f, 0.75f, 0.75f);
+        var visual = new SpaceRendererSectionSnapshot.FluidVisual(still, flowing, overlay, 0xFFFFFFFF);
+        var states = new net.minecraft.world.level.block.state.BlockState[SpaceRendererSectionSnapshot.STATE_COUNT];
+        Arrays.fill(states, Blocks.AIR.defaultBlockState());
+        states[index(4, 5, 6)] = Blocks.WATER.defaultBlockState();
+        states[index(5, 5, 6)] = Blocks.GLASS.defaultBlockState();
+        var samples = new SpaceRendererSectionSnapshot.FluidSample[SpaceRendererSectionSnapshot.STATE_COUNT];
+        samples[index(4, 5, 6)] = new SpaceRendererSectionSnapshot.FluidSample(
+                "minecraft:water", 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, true);
+        var visuals = new SpaceRendererSectionSnapshot.FluidVisual[SpaceRendererSectionSnapshot.STATE_COUNT];
+        visuals[index(4, 5, 6)] = visual;
+        int[] lights = new int[SpaceRendererSectionSnapshot.STATE_COUNT];
+        Arrays.fill(lights, 0x00F000F0);
+        var snapshot = SpaceRendererSectionSnapshot.fromStates(
+                new SpaceRendererSectionManager.SectionKey("minecraft:overworld", 0, 0, 0),
+                states, lights, new int[SpaceRendererSectionSnapshot.STATE_COUNT][], samples, visuals);
+
+        var eastSide = SpaceRendererFluidMesher.build(snapshot).getFirst().quads().stream()
+                .filter(q -> q.a().normalX() == 1.0f).findFirst().orElseThrow();
+
+        assertEquals(atlas, eastSide.atlasId());
+        assertTrue(eastSide.a().u() >= overlay.u0() && eastSide.a().u() <= overlay.u1());
+        assertTrue(eastSide.a().v() >= overlay.v0() && eastSide.a().v() <= overlay.v1());
+    }
+
     @Test
     void convertsFluidGeometryIntoSharedTranslucentTerrainPayload() {
         var atlas = "minecraft:textures/atlas/blocks.png";

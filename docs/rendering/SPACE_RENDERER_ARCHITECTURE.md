@@ -60,7 +60,8 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 | Live render-group preflight and diagnostics | Implemented, CI passed; replacement disabled |
 | Replacement decision policy and terminal-result validation | Implemented, CI passed |
 | Live Space Renderer submission and guarded whole-group vanilla takeover | Implemented behind explicit experimental JVM property; runtime parity pending |
-| Animated fluid textures and full overlay parity | Not started |
+| Fabric third-sprite fluid overlays on exposed sides behind occluding transparent blocks | Implemented, CI pending; runtime parity pending |
+| Animated fluid texture timing and broader mod-specific overlay parity | Not started |
 | Full visual parity, compatibility and performance validation | Not started |
 
 ## License boundary

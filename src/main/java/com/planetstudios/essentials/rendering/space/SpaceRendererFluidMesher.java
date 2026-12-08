@@ -36,6 +36,7 @@ public final class SpaceRendererFluidMesher {
                     var visual = snapshot.fluidVisual(x, y, z);
                     var stillSprite = visual == null ? null : visual.still();
                     var flowingSprite = visual == null ? null : visual.flowing();
+                    var overlaySprite = visual == null ? null : visual.overlay();
                     int tintColor = visual == null ? -1 : visual.tintColor();
 
                     var above = snapshot.fluidSample(x, y + 1, z);
@@ -47,13 +48,13 @@ public final class SpaceRendererFluidMesher {
                     }
 
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            0, -1, heights.northEast(), heights.northWest(), light, flowingSprite, tintColor);
+                            0, -1, heights.northEast(), heights.northWest(), light, flowingSprite, overlaySprite, tintColor);
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            0, 1, heights.southWest(), heights.southEast(), light, flowingSprite, tintColor);
+                            0, 1, heights.southWest(), heights.southEast(), light, flowingSprite, overlaySprite, tintColor);
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            -1, 0, heights.northWest(), heights.southWest(), light, flowingSprite, tintColor);
+                            -1, 0, heights.northWest(), heights.southWest(), light, flowingSprite, overlaySprite, tintColor);
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            1, 0, heights.southEast(), heights.northEast(), light, flowingSprite, tintColor);
+                            1, 0, heights.southEast(), heights.northEast(), light, flowingSprite, overlaySprite, tintColor);
                 }
             }
         }
@@ -184,10 +185,12 @@ public final class SpaceRendererFluidMesher {
     private static void appendSide(SpaceRendererSectionSnapshot snapshot, List<Quad> output,
             String typeId, int x, int y, int z, int dx, int dz,
             float firstTop, float secondTop, int light,
-            SpaceRendererSectionSnapshot.FluidSprite sprite, int tintColor) {
+            SpaceRendererSectionSnapshot.FluidSprite flowingSprite,
+            SpaceRendererSectionSnapshot.FluidSprite overlaySprite, int tintColor) {
         int neighborX = x + dx;
         int neighborZ = z + dz;
-        if (snapshot.blockState(neighborX, y, neighborZ).isSolidRender()) return;
+        var neighborState = snapshot.blockState(neighborX, y, neighborZ);
+        if (neighborState.isSolidRender()) return;
 
         var neighbor = snapshot.fluidSample(neighborX, y, neighborZ);
         if (neighbor != null && typeId.equals(neighbor.typeId())) return;
@@ -224,9 +227,13 @@ public final class SpaceRendererFluidMesher {
             topB = vertex(x, y + secondTop, faceZ, 1, 0, light, nx, 0, nz);
         }
 
-        output.add(new Quad(withSpriteUv(bottomA, sprite), withSpriteUv(bottomB, sprite),
-                withSpriteUv(topB, sprite), withSpriteUv(topA, sprite),
-                sprite == null ? null : sprite.atlasId(), tintColor));
+        // Fabric's optional third fluid sprite is specifically the overlay behind
+        // occluding transparent blocks such as glass and leaves.
+        var sideSprite = overlaySprite != null && neighborState.canOcclude()
+                ? overlaySprite : flowingSprite;
+        output.add(new Quad(withSpriteUv(bottomA, sideSprite), withSpriteUv(bottomB, sideSprite),
+                withSpriteUv(topB, sideSprite), withSpriteUv(topA, sideSprite),
+                sideSprite == null ? null : sideSprite.atlasId(), tintColor));
     }
 
     private static Quad topQuad(int x, int y, int z, CornerHeights heights,
