@@ -9,12 +9,12 @@ import java.util.ArrayDeque;
 public final class InputTelemetry {
     private static final ArrayDeque<Long> LEFT_CLICKS = new ArrayDeque<>();
     private static final ArrayDeque<Long> RIGHT_CLICKS = new ArrayDeque<>();
-    private static final long WINDOW_MILLIS = 1_000L;
+    private static final long WINDOW_NANOS = 1_000_000_000L;
 
     private InputTelemetry() {}
 
     public static synchronized void recordMousePress(int button) {
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime();
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) LEFT_CLICKS.addLast(now);
         else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) RIGHT_CLICKS.addLast(now);
         trim(LEFT_CLICKS, now);
@@ -46,7 +46,12 @@ public final class InputTelemetry {
         return down ? "[" + label + "]" : label.toLowerCase(java.util.Locale.ROOT);
     }
 
+    static synchronized void clearForTests() {
+        LEFT_CLICKS.clear();
+        RIGHT_CLICKS.clear();
+    }
+
     private static void trim(ArrayDeque<Long> clicks, long now) {
-        while (!clicks.isEmpty() && now - clicks.peekFirst() >= WINDOW_MILLIS) clicks.removeFirst();
+        while (!clicks.isEmpty() && now - clicks.peekFirst() >= WINDOW_NANOS) clicks.removeFirst();
     }
 }
