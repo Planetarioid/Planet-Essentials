@@ -1,6 +1,7 @@
 package com.planetstudios.essentials.rendering.space;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.planetstudios.essentials.PlanetEssentials;
 import com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainGpuMesh;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
@@ -15,6 +16,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     private final long maxBytes;
     private final LinkedHashMap<Key, Entry> entries = new LinkedHashMap<>(32, 0.75f, true);
     private long currentBytes;
+    private GpuDevice ownerDevice;
     private boolean closed;
     public SpaceRendererGpuCache() { this(DEFAULT_MAX_BYTES); }
     public SpaceRendererGpuCache(long maxBytes) {
@@ -24,6 +26,10 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     public boolean upload(GpuDevice device, SpaceRendererSectionManager.BuildToken token, SpaceRendererMesh mesh) {
         RenderSystem.assertOnRenderThread(); ensureOpen();
         Objects.requireNonNull(device, "device"); Objects.requireNonNull(token, "token"); Objects.requireNonNull(mesh, "mesh");
+        if (RenderSystem.getDevice() != device) {
+            throw new IllegalArgumentException("GPU cache uploads must target the active Minecraft device");
+        }
+        ensureDevice(device);
         var source = mesh.source();
         if (token.key().x() != mesh.sectionX() || token.key().y() != mesh.sectionY() || token.key().z() != mesh.sectionZ())
             throw new IllegalArgumentException("Mesh coordinates do not match its section token");
@@ -49,6 +55,9 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     }
     public PrismTerrainGpuMesh meshFor(SpaceRendererSectionManager.SectionKey section, String material, PrismFrameStage stage, ChunkSectionLayer layer) {
         RenderSystem.assertOnRenderThread(); ensureOpen();
+        GpuDevice currentDevice = RenderSystem.getDevice();
+        if (currentDevice == null) return null;
+        ensureDevice(currentDevice);
         Entry entry = entries.get(new Key(Objects.requireNonNull(section, "section"),
                 Objects.requireNonNull(material, "material"), Objects.requireNonNull(stage, "stage"),
                 Objects.requireNonNull(layer, "layer")));
@@ -93,6 +102,31 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         entries.clear();
         currentBytes = 0;
     }
+    /**
+     * GPU buffers belong to the device that created them. On device replacement,
+     * old meshes are closed immediately on the render thread rather than being
+     * queued behind a fence belonging to the new device.
+     */
+    private void ensureDevice(GpuDevice current) {
+        if (ownerDevice == current) return;
+        if (ownerDevice != null) {
+            RuntimeException failure = null;
+            for (Entry entry : entries.values()) {
+                try { entry.mesh.close(); }
+                catch (RuntimeException closeFailure) {
+                    if (failure == null) failure = closeFailure;
+                    else failure.addSuppressed(closeFailure);
+                }
+            }
+            entries.clear();
+            currentBytes = 0;
+            if (failure != null) {
+                PlanetEssentials.LOGGER.warn("Space Renderer could not close every mesh from the replaced GPU device", failure);
+            }
+        }
+        ownerDevice = current;
+    }
+
     public int size() { RenderSystem.assertOnRenderThread(); ensureOpen(); return entries.size(); }
     public long currentBytes() { RenderSystem.assertOnRenderThread(); ensureOpen(); return currentBytes; }
     public long maxBytes() { return maxBytes; }
@@ -105,7 +139,13 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     }
 
     private void ensureOpen() { if (closed) throw new IllegalStateException("Space Renderer GPU cache is closed"); }
-    @Override public void close() { RenderSystem.assertOnRenderThread(); if (closed) return; clear(); closed = true; }
+    @Override public void close() {
+        RenderSystem.assertOnRenderThread();
+        if (closed) return;
+        clear();
+        ownerDevice = null;
+        closed = true;
+    }
     private record Key(SpaceRendererSectionManager.SectionKey section, String material, PrismFrameStage stage, ChunkSectionLayer layer) {}
     private record Entry(PrismTerrainGpuMesh mesh, int bytes, String hash) {}
 }
