@@ -25,6 +25,6 @@ class PrismTerrainGpuMeshTest {
 
     @Test
     void sharedRangeUsesWideArithmeticForEndVertex() {
-        assertFalse(PrismTerrainGpuMesh.sharedRangeFits(Long.MAX_VALUE, Integer.MAX_VALUE, 4));
+        assertFalse(PrismTerrainGpuMesh.sharedRangeFits(4_294_967_296L, Integer.MAX_VALUE, 4));
     }
 }
