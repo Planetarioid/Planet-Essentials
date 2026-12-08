@@ -36,7 +36,7 @@ Planet Lib is optional at runtime. The first pass should test Essentials without
 - [ ] Open every hub page and verify Back/Close returns to the correct parent screen.
 - [ ] Test at the normal resolution and one smaller window size. Check for clipped buttons or inaccessible controls.
 
-Note: the pause-menu Planet button is temporarily disabled in this hotfix because its mixin caused the startup crash. Use the configured keybind to open the hub. The pause-menu entry point will be restored after it is implemented against the correct 1.21.11 target.
+- [ ] Open the pause menu and verify the PLANET CLIENT button appears, opens the hub, and returns to the pause menu when closed.
 
 ## Pass B: menu shortcut
 
@@ -64,14 +64,14 @@ Note: the pause-menu Planet button is temporarily disabled in this hotfix becaus
 ## Pass D: HUD and combat indicators
 
 - [ ] Open HUD Editor.
-- [ ] Toggle FPS and combo widgets independently.
+- [ ] Toggle FPS, combo, keystrokes, and CPS widgets independently.
 - [ ] Change each widget's anchor and X/Y offsets.
 - [ ] Reset one widget, then reset all widgets.
 - [ ] Close and reopen the editor; verify settings persist.
 - [ ] In a test world, verify the FPS widget appears only when enabled.
 - [ ] In a controlled multiplayer test with another consenting player, verify the crosshair indicator only highlights a directly targeted player within melee range. Check through walls and at longer range; it should not highlight.
-- [ ] In a controlled multiplayer test, land a confirmed hit and observe the outgoing combo count. Then receive confirmed hits and observe the negative incoming count.
-- [ ] Check misses, blocked hits, non-player damage, disconnect, and reconnect. Record any unexpected counter changes.
+- [ ] In a controlled multiplayer test, land a server-confirmed player hit and observe the outgoing combo count. Then receive confirmed player damage and observe the negative incoming count.
+- [ ] Check misses, blocked hits, non-player damage, multiple hits in one tick, disconnect, and reconnect. Record any unexpected counter changes.
 - [ ] Do not use a public competitive server for first-pass debugging.
 
 ## Pass E: configuration, profiles, and diagnostics

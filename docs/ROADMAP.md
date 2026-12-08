@@ -75,6 +75,7 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 ## 3A. Space Renderer independent terrain engine
 - [x] Revision-safe section lifecycle, bounded async mesh scheduler, immutable section snapshots
 - [x] Independent baked-model meshing, packed light, ambient occlusion, biome tint, and fluid geometry
+- [x] Fluid overlay sprite selection, vanilla-style voxel face culling, exposed bottom faces, and moving surface UV mapping (automated tests; visual parity still unverified)
 - [x] Conservative visibility traversal and safe frustum fallback
 - [x] GPU cache, bounded upload queue, render-thread upload, and fenced resource retirement
 - [x] Immutable visible-frame snapshots, material-aware draw plans, translucent sorting, and native group slicing
@@ -166,10 +167,10 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 
 ## 8. Combat HUD features
 - [x] Pure signed combo-counter state model: outgoing hit streak counts Hit 1, Hit 2, Hit 3...; first incoming hit breaks the positive streak and displays -1; further consecutive incoming hits display -2, -3...
-- [ ] Connect the model to confirmed outgoing-hit and incoming-hit events; exclude attack attempts, misses, blocked hits, environmental damage, and unrelated entity damage
-- [ ] Define and implement combat/session reset boundaries and functional settings
-- [ ] Render the counter in the HUD and register it through the shared HUD/widget infrastructure
-- [ ] Verify hit attribution and counter behavior in multiplayer
+- [x] Connect the model to server-confirmed player damage events through the client packet listener; runtime attribution and edge-case validation remain required
+- [x] Reset the counter on world join and disconnect; [ ] complete functional settings and broader combat reset boundaries
+- [x] Render the counter in the HUD and register it through the shared HUD/widget infrastructure
+- [ ] Verify hit attribution and counter behavior in multiplayer, including same-tick multiple hits, blocked damage, and environmental damage
 
 ## 9. Uku feature ownership and optional ecosystem
 - [ ] Treat Uku mods as optional, independently installable providers that enrich the Planet experience
