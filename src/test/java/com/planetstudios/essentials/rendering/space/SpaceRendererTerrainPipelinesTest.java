@@ -47,6 +47,13 @@ class SpaceRendererTerrainPipelinesTest {
     }
 
     @Test
+    void registersAllVanillaLayerVariantsDuringClientInitialization() {
+        SpaceRendererVanillaPipelineCache.initialize();
+        assertEquals(net.minecraft.client.renderer.chunk.ChunkSectionLayer.values().length,
+                SpaceRendererVanillaPipelineCache.cachedVariantCount());
+    }
+
+    @Test
     void translucentPipelineBlendsWithoutWritingDepth() {
         assertTrue(SpaceRendererTerrainPipelines.TRANSLUCENT.getBlendFunction().isPresent());
         assertFalse(SpaceRendererTerrainPipelines.TRANSLUCENT.isWriteDepth());

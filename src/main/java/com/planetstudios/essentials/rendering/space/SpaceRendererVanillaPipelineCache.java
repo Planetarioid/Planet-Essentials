@@ -37,15 +37,39 @@ public final class SpaceRendererVanillaPipelineCache {
             throw new IllegalArgumentException("Cannot build a Space Renderer variant for an unapplied vanilla layer");
         }
         synchronized (CACHE) {
-            IdentityHashMap<RenderPipeline, RenderPipeline> byVanilla =
-                    CACHE.computeIfAbsent(layer, ignored -> new IdentityHashMap<>());
-            RenderPipeline cached = byVanilla.get(vanillaLayer.pipeline());
-            if (cached != null) return cached;
-            RenderPipeline created = buildForVanillaState(
-                    SpaceRendererDrawExecutor.pipelineForLayer(layer),
-                    vanillaLayer.pipeline(), vanillaLayer.state().orElseThrow());
-            byVanilla.put(vanillaLayer.pipeline(), created);
-            return created;
+            IdentityHashMap<RenderPipeline, RenderPipeline> byVanilla = CACHE.get(layer);
+            RenderPipeline cached = byVanilla == null ? null : byVanilla.get(vanillaLayer.pipeline());
+            if (cached == null) {
+                throw new IllegalStateException(
+                        "Space Renderer has no startup-registered variant for vanilla layer " + layer);
+            }
+            return cached;
+        }
+    }
+
+    /**
+     * Registers all standard native-layer variants during client initialization,
+     * before Minecraft compiles the renderer's pipeline set. Runtime preflight
+     * only performs identity lookups and never creates late GPU pipelines.
+     */
+    public static void initialize() {
+        synchronized (CACHE) {
+            for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+                RenderPipeline vanilla = layer.pipeline();
+                IdentityHashMap<RenderPipeline, RenderPipeline> byVanilla =
+                        CACHE.computeIfAbsent(layer, ignored -> new IdentityHashMap<>());
+                if (byVanilla.containsKey(vanilla)) continue;
+                RenderPipeline shader = SpaceRendererDrawExecutor.pipelineForLayer(layer);
+                SpaceRendererVanillaPassSnapshot.PipelineState state =
+                        SpaceRendererVanillaPassSnapshot.PipelineState.capture(vanilla);
+                byVanilla.put(vanilla, buildForVanillaState(shader, vanilla, state));
+            }
+        }
+    }
+
+    static int cachedVariantCount() {
+        synchronized (CACHE) {
+            return CACHE.values().stream().mapToInt(Map::size).sum();
         }
     }
 

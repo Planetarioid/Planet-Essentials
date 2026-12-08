@@ -55,7 +55,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 | Draw executor and captured-state group submission | Implemented, CI passed |
 | Vanilla pass snapshots and state validation | Implemented, CI passed; runtime parity pending |
 | Exact viewport/scissor capture and replay | Implemented, CI passed |
-| Cached vanilla-state Space Renderer pipeline variants and fixed-function parity tests | Implemented, CI pending; runtime backend parity pending |
+| Startup-registered vanilla-state Space Renderer pipeline variants and fixed-function parity tests | Implemented, CI pending; runtime backend parity pending |
 | Shared render-pass owner for captured groups | Implemented, CI passed |
 | Live render-group preflight and diagnostics | Implemented, CI passed; replacement disabled |
 | Replacement decision policy and terminal-result validation | Implemented, CI passed |
