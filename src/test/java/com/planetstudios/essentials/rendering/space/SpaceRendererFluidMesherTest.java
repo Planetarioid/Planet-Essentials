@@ -107,12 +107,12 @@ class SpaceRendererFluidMesherTest {
         assertEquals(18, payload.data().quadCount() * 3);
         var vertices = payload.data().readOnlyBuffer().order(java.nio.ByteOrder.LITTLE_ENDIAN);
         assertEquals(0.1f, vertices.getFloat(12), 0.0001f);
-        assertEquals(0.2f, vertices.getFloat(16), 0.0001f);
+        assertEquals(0.4f, vertices.getFloat(16), 0.0001f, "the first serialized quad is the exposed bottom face");
         assertEquals(0xFFDDAA74, vertices.getInt(20), "ARGB fluid tint is serialized as RGBA bytes");
     }
 
     @Test
-    void emitsTopAndFourExposedSidesForAnIsolatedFluidCell() {
+    void emitsTopBottomAndFourExposedSidesForAnIsolatedFluidCell() {
         var geometry = SpaceRendererFluidMesher.build(snapshotWithFluids(
                 cell(4, 5, 6, "minecraft:water", 1.0f))).getFirst();
 
@@ -140,7 +140,7 @@ class SpaceRendererFluidMesherTest {
                 cell(4, 5, 6, "minecraft:water", 1.0f),
                 cell(5, 5, 6, "minecraft:water", 1.0f))).getFirst();
 
-        assertEquals(8, geometry.quadCount(), "two tops plus six exposed outer sides");
+        assertEquals(10, geometry.quadCount(), "two tops, two exposed bottoms, and six exposed outer sides");
     }
 
     @Test
@@ -149,7 +149,7 @@ class SpaceRendererFluidMesherTest {
                 cell(4, 5, 6, "minecraft:water", 1.0f),
                 cell(5, 5, 6, "minecraft:water", 0.5f))).getFirst();
 
-        assertEquals(8, geometry.quadCount(),
+        assertEquals(10, geometry.quadCount(),
                 "same-fluid neighbors do not render an internal wall, even at different levels");
     }
 
@@ -202,7 +202,7 @@ class SpaceRendererFluidMesherTest {
                 cell(4, 5, 6, "minecraft:lava", 1.0f),
                 cell(4, 6, 6, "minecraft:lava", 1.0f))).getFirst();
 
-        assertEquals(9, geometry.quadCount());
+        assertEquals(10, geometry.quadCount());
         assertEquals(1, countFacing(geometry, 0, 1, 0),
                 "only the upper fluid cell has a visible top");
     }
