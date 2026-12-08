@@ -232,7 +232,7 @@ public final class PrismTerrainDrawExecutor {
             pass.setIndexBuffer(explicitIndexBuffer, explicitIndexType);
         }
         if (submissionState != null) submissionState.markDrawSubmissionStarted();
-        pass.drawIndexed(0, firstIndex, indexCount, 1);
+        pass.drawIndexed(mesh.baseVertex(), firstIndex, indexCount, 1);
         return true;
     }
 }

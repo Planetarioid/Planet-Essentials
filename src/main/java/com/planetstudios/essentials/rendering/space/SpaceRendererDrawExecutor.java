@@ -294,7 +294,7 @@ public final class SpaceRendererDrawExecutor {
                         pass.setIndexBuffer(sequential.getBuffer(command.indexCount()), sequential.type());
                     }
 
-                    pass.drawIndexed(0, 0, command.indexCount(), 1);
+                    pass.drawIndexed(mesh.baseVertex(), 0, command.indexCount(), 1);
                     submitted++;
                 }
             }

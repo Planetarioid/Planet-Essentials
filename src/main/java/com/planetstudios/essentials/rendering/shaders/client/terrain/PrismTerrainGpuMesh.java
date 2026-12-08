@@ -15,13 +15,18 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
     private final long gpuBytes;
     private final String sourceHash;
     private final GpuBuffer vertexBuffer;
+    private final int baseVertex;
+    private final Runnable releaseAction;
     private final float[] quadCenters;
     private boolean closed;
 
-    private PrismTerrainGpuMesh(PrismTerrainVertexData data, GpuBuffer vertexBuffer) {
+    private PrismTerrainGpuMesh(PrismTerrainVertexData data, GpuBuffer vertexBuffer, int baseVertex, Runnable releaseAction) {
         sectionX=data.sectionX(); sectionY=data.sectionY(); sectionZ=data.sectionZ();
         materialId=data.materialId(); stage=data.stage(); vertexCount=data.vertexCount();
         gpuBytes=data.byteSize(); sourceHash=data.contentHash(); this.vertexBuffer=vertexBuffer;
+        if (baseVertex < 0) throw new IllegalArgumentException("Terrain base vertex cannot be negative");
+        this.baseVertex = baseVertex;
+        this.releaseAction = Objects.requireNonNull(releaseAction, "releaseAction");
         if (data.hasQuadCenters()) {
             quadCenters = new float[Math.multiplyExact(data.quadCount(), 3)];
             for (int i = 0; i < data.quadCount(); i++) {
@@ -47,7 +52,7 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
         GpuBuffer buffer=device.createBuffer(
                 () -> "Planet Prism terrain section " + data.sectionX()+","+data.sectionY()+","+data.sectionZ(),
                 GpuBuffer.USAGE_VERTEX, staging);
-        return new PrismTerrainGpuMesh(data, buffer);
+        return new PrismTerrainGpuMesh(data, buffer, 0, buffer::close);
     }
     public int sectionX(){return sectionX;} public int sectionY(){return sectionY;} public int sectionZ(){return sectionZ;}
     public String materialId(){return materialId;}
@@ -67,6 +72,17 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
     }
     /** True while this borrowed cache allocation is still usable. */
     public boolean isOpen() { return !closed; }
+    /** First vertex of this mesh within its backing GPU buffer. */
+    public int baseVertex() { return baseVertex; }
+
+    /** Creates a mesh view over shared storage; the release callback returns its region after GPU retirement. */
+    public static PrismTerrainGpuMesh shared(PrismTerrainVertexData data, GpuBuffer vertexBuffer,
+            int baseVertex, Runnable releaseAction) {
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(vertexBuffer, "vertexBuffer");
+        return new PrismTerrainGpuMesh(data, vertexBuffer, baseVertex, releaseAction);
+    }
+
     public GpuBuffer vertexBuffer() {
         if(closed) throw new IllegalStateException("Prism terrain GPU mesh is closed");
         return vertexBuffer;
@@ -74,6 +90,6 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
     @Override public void close() {
         RenderSystem.assertOnRenderThread();
         if(closed) return;
-        closed=true; vertexBuffer.close();
+        closed=true; releaseAction.run();
     }
 }

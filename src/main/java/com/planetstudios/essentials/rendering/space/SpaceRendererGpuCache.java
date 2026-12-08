@@ -17,6 +17,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     private final LinkedHashMap<Key, Entry> entries = new LinkedHashMap<>(32, 0.75f, true);
     private long currentBytes;
     private GpuDevice ownerDevice;
+    private SpaceRendererGpuStorage storage;
     private boolean closed;
     public SpaceRendererGpuCache() { this(DEFAULT_MAX_BYTES); }
     public SpaceRendererGpuCache(long maxBytes) {
@@ -38,7 +39,17 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         Key key = new Key(token.key(), mesh.materialId(), source.stage(), mesh.layer());
         Entry existing = entries.get(key);
         if (existing != null && existing.hash.equals(source.contentHash())) return true;
-        PrismTerrainGpuMesh replacement = PrismTerrainGpuMesh.upload(device, source);
+        if (storage == null) throw new IllegalStateException("GPU storage was not initialized for the active device");
+        SpaceRendererGpuStorage.Upload allocation = storage.upload(source);
+        if (allocation == null) return false;
+        PrismTerrainGpuMesh replacement;
+        try {
+            replacement = PrismTerrainGpuMesh.shared(source, allocation.vertexBuffer(),
+                    allocation.baseVertex(), allocation::close);
+        } catch (RuntimeException | Error failure) {
+            allocation.close();
+            throw failure;
+        }
         Entry next = new Entry(replacement, bytes, source.contentHash());
         Entry previous = entries.remove(key);
         if (previous != null) { currentBytes -= previous.bytes; retire(previous.mesh); }
@@ -120,11 +131,20 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
             }
             entries.clear();
             currentBytes = 0;
+            if (storage != null) {
+                try { storage.close(); }
+                catch (RuntimeException closeFailure) {
+                    if (failure == null) failure = closeFailure;
+                    else failure.addSuppressed(closeFailure);
+                }
+                storage = null;
+            }
             if (failure != null) {
                 PlanetEssentials.LOGGER.warn("Space Renderer could not close every mesh from the replaced GPU device", failure);
             }
         }
         ownerDevice = current;
+        storage = new SpaceRendererGpuStorage(current, Math.toIntExact(maxBytes - (maxBytes % 36L)));
     }
 
     public int size() { RenderSystem.assertOnRenderThread(); ensureOpen(); return entries.size(); }
@@ -144,6 +164,11 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         if (closed) return;
         clear();
         ownerDevice = null;
+        if (storage != null) {
+            SpaceRendererGpuStorage retiringStorage = storage;
+            storage = null;
+            RenderSystem.queueFencedTask(retiringStorage::close);
+        }
         closed = true;
     }
     private record Key(SpaceRendererSectionManager.SectionKey section, String material, PrismFrameStage stage, ChunkSectionLayer layer) {}
