@@ -41,6 +41,24 @@ class SpaceRendererFluidMesherTest {
 
 
     @Test
+    void usesFlowingSpriteAndVanillaQuarterScaleUvsForMovingTopSurface() {
+        var atlas = "minecraft:textures/atlas/blocks.png";
+        var still = new SpaceRendererSectionSnapshot.FluidSprite(atlas, 0.1f, 0.2f, 0.3f, 0.4f);
+        var flowing = new SpaceRendererSectionSnapshot.FluidSprite(atlas, 0.5f, 0.6f, 0.9f, 0.8f);
+        var visual = new SpaceRendererSectionSnapshot.FluidVisual(still, flowing, null, 0xFFFFFFFF);
+        var snapshot = snapshotWithVisual(cell(4, 5, 6, "minecraft:water", 1.0f), visual, 1.0f, 0.0f);
+
+        var top = SpaceRendererFluidMesher.build(snapshot).getFirst().quads().stream()
+                .filter(q -> q.a().normalY() == 1.0f).findFirst().orElseThrow();
+
+        assertEquals(atlas, top.atlasId());
+        assertEquals(0.8f, top.a().u(), 0.0001f);
+        assertEquals(0.65f, top.a().v(), 0.0001f);
+        assertTrue(top.b().u() >= flowing.u0() && top.b().u() <= flowing.u1());
+        assertTrue(top.c().v() >= flowing.v0() && top.c().v() <= flowing.v1());
+    }
+
+    @Test
     void usesOptionalOverlaySpriteForSidesBehindOccludingTransparentBlocks() {
         var atlas = "minecraft:textures/atlas/blocks.png";
         var still = new SpaceRendererSectionSnapshot.FluidSprite(atlas, 0.0f, 0.0f, 0.25f, 0.25f);
@@ -212,12 +230,17 @@ class SpaceRendererFluidMesherTest {
 
     private static SpaceRendererSectionSnapshot snapshotWithVisual(Cell cell,
             SpaceRendererSectionSnapshot.FluidVisual visual) {
+        return snapshotWithVisual(cell, visual, 0.0f, 0.0f);
+    }
+
+    private static SpaceRendererSectionSnapshot snapshotWithVisual(Cell cell,
+            SpaceRendererSectionSnapshot.FluidVisual visual, float flowX, float flowZ) {
         var states = new net.minecraft.world.level.block.state.BlockState[SpaceRendererSectionSnapshot.STATE_COUNT];
         Arrays.fill(states, Blocks.AIR.defaultBlockState());
         states[index(cell.x, cell.y, cell.z)] = Blocks.WATER.defaultBlockState();
         var samples = new SpaceRendererSectionSnapshot.FluidSample[SpaceRendererSectionSnapshot.STATE_COUNT];
         samples[index(cell.x, cell.y, cell.z)] = new SpaceRendererSectionSnapshot.FluidSample(
-                cell.typeId, cell.height, cell.height, 0.0f, 0.0f, 0.0f, cell.height == 1.0f);
+                cell.typeId, cell.height, cell.height, flowX, 0.0f, flowZ, cell.height == 1.0f);
         var visuals = new SpaceRendererSectionSnapshot.FluidVisual[SpaceRendererSectionSnapshot.STATE_COUNT];
         visuals[index(cell.x, cell.y, cell.z)] = visual;
         int[] lights = new int[SpaceRendererSectionSnapshot.STATE_COUNT];

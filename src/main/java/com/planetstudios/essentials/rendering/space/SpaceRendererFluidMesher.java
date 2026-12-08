@@ -46,8 +46,10 @@ public final class SpaceRendererFluidMesher {
                     boolean sameFluidAbove = above != null && sample.typeId().equals(above.typeId());
                     boolean solidAbove = snapshot.blockState(x, y + 1, z).isSolidRender();
                     if (!sameFluidAbove && !solidAbove) {
+                        var topSprite = sample.flowX() == 0.0f && sample.flowZ() == 0.0f
+                                ? stillSprite : flowingSprite;
                         quads.add(topQuad(x, y, z, heights,
-                                sample.flowX(), sample.flowZ(), light, stillSprite, tintColor));
+                                sample.flowX(), sample.flowZ(), light, topSprite, tintColor));
                     }
 
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
@@ -245,25 +247,42 @@ public final class SpaceRendererFluidMesher {
     private static Quad topQuad(int x, int y, int z, CornerHeights heights,
             float flowX, float flowZ, int light,
             SpaceRendererSectionSnapshot.FluidSprite sprite, int tintColor) {
-        double angle = Math.atan2(flowZ, flowX);
-        float cos = (float) Math.cos(angle);
-        float sin = (float) Math.sin(angle);
+        float u00;
+        float u01;
+        float u10;
+        float u11;
+        float v00;
+        float v01;
+        float v10;
+        float v11;
+        if (flowX == 0.0f && flowZ == 0.0f) {
+            u00 = mapU(0.0f, sprite);
+            v00 = mapV(0.0f, sprite);
+            u01 = u00;
+            v01 = mapV(1.0f, sprite);
+            u10 = mapU(1.0f, sprite);
+            v10 = v01;
+            u11 = u10;
+            v11 = v00;
+        } else {
+            float angle = (float) Math.atan2(flowZ, flowX) - ((float) Math.PI / 2.0f);
+            float s = (float) Math.sin(angle) * 0.25f;
+            float c = (float) Math.cos(angle) * 0.25f;
+            u00 = mapU(0.5f + (-c - s), sprite);
+            v00 = mapV(0.5f - c + s, sprite);
+            u01 = mapU(0.5f - c + s, sprite);
+            v01 = mapV(0.5f + c + s, sprite);
+            u10 = mapU(0.5f + c + s, sprite);
+            v10 = mapV(0.5f + c - s, sprite);
+            u11 = mapU(0.5f + c - s, sprite);
+            v11 = mapV(0.5f - c - s, sprite);
+        }
         return new Quad(
-                topVertex(x, y + heights.northWest(), z, 0, 0, cos, sin, light, sprite),
-                topVertex(x, y + heights.southWest(), z + 1, 0, 1, cos, sin, light, sprite),
-                topVertex(x + 1, y + heights.southEast(), z + 1, 1, 1, cos, sin, light, sprite),
-                topVertex(x + 1, y + heights.northEast(), z, 1, 0, cos, sin, light, sprite),
+                vertex(x, y + heights.northWest(), z, u00, v00, light, 0, 1, 0),
+                vertex(x, y + heights.southWest(), z + 1, u01, v01, light, 0, 1, 0),
+                vertex(x + 1, y + heights.southEast(), z + 1, u10, v10, light, 0, 1, 0),
+                vertex(x + 1, y + heights.northEast(), z, u11, v11, light, 0, 1, 0),
                 sprite == null ? null : sprite.atlasId(), tintColor);
-    }
-
-    private static Vertex topVertex(float x, float y, float z, float u, float v,
-            float cos, float sin, int light,
-            SpaceRendererSectionSnapshot.FluidSprite sprite) {
-        float centeredU = u - 0.5f;
-        float centeredV = v - 0.5f;
-        float rotatedU = centeredU * cos - centeredV * sin + 0.5f;
-        float rotatedV = centeredU * sin + centeredV * cos + 0.5f;
-        return vertex(x, y, z, mapU(rotatedU, sprite), mapV(rotatedV, sprite), light, 0, 1, 0);
     }
 
     private static float mapU(float u, SpaceRendererSectionSnapshot.FluidSprite sprite) {

@@ -46,8 +46,10 @@ import java.util.Set;
  * fixed-function pipeline configuration, scissor state, and exact GL viewport.
  *
  * <p>This is a capture snapshot, not a claim of complete vanilla render-state
- * parity. It replays the captured scissor rectangle and viewport, but fog,
- * overlays, animated textures, and other backend state still need parity work.
+ * parity. It replays the captured scissor rectangle and viewport, and the
+ * custom terrain shader rebinds its captured fog uniform. Full vanilla fog
+ * behavior, overlays, animated textures, and other backend state still need
+ * runtime parity verification.
  * The caller owns any pass opened from it.</p>
  */
 public record SpaceRendererVanillaPassSnapshot(
