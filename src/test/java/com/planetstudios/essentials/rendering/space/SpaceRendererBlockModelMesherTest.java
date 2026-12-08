@@ -123,6 +123,21 @@ class SpaceRendererBlockModelMesherTest {
         assertEquals(0xC2C2C2C2, result.color());
     }
 
+    @Test
+    void vertexLightingUsesCorrectNeighborAxesForVerticalAndHorizontalFaces() {
+        int[] lights = uniformLights(packLight(0, 0));
+        lights[index(5, 4, 4)] = packLight(0, 4);
+        lights[index(5, 3, 4)] = packLight(4, 8);
+        lights[index(5, 4, 3)] = packLight(8, 12);
+        lights[index(5, 3, 3)] = packLight(12, 4);
+        var snapshot = snapshot(airStates(), lights);
+
+        var east = SpaceRendererBlockModelMesher.vertexLighting(snapshot, 4, 4, 4,
+                1.0f, 0.0f, 0.0f, Direction.EAST, packLight(0, 0));
+
+        assertEquals(packLight(6, 7), east.packedLight());
+    }
+
     private static SpaceRendererSectionSnapshot snapshot(BlockState[] states, int[] lights) {
         var key = new SpaceRendererSectionManager.SectionKey("minecraft:overworld", 0, 0, 0);
         return SpaceRendererSectionSnapshot.fromStates(key, states, lights);

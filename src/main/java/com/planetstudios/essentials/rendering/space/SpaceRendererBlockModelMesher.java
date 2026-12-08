@@ -168,24 +168,41 @@ public final class SpaceRendererBlockModelMesher {
     static VertexLighting vertexLighting(SpaceRendererSectionSnapshot snapshot,
             int blockX, int blockY, int blockZ, float vx, float vy, float vz,
             Direction face, int fallbackLight) {
-        int[] axes = face.getAxis() == Direction.Axis.X ? new int[]{1, 2}
-                : face.getAxis() == Direction.Axis.Y ? new int[]{0, 2} : new int[]{0, 1};
-        int[] base = {blockX + face.getStepX(), blockY + face.getStepY(), blockZ + face.getStepZ()};
-        float[] vertex = {vx, vy, vz};
-        int[] a = new int[3], b = new int[3];
-        a[axes[0]] = cornerOffset(vertex[axes[0]]);
-        b[axes[1]] = cornerOffset(vertex[axes[1]]);
-        int[] p0 = base.clone();
-        int[] p1 = add(base, a);
-        int[] p2 = add(base, b);
-        int[] p3 = add(p1, b);
-        int l0 = lightAt(snapshot, p0, fallbackLight);
-        int l1 = lightAt(snapshot, p1, fallbackLight);
-        int l2 = lightAt(snapshot, p2, fallbackLight);
-        int l3 = lightAt(snapshot, p3, fallbackLight);
+        // Keep this hot path allocation-free: a section can emit tens of thousands
+        // of vertices, and the four corner samples are evaluated for every vertex.
+        int baseX = blockX + face.getStepX();
+        int baseY = blockY + face.getStepY();
+        int baseZ = blockZ + face.getStepZ();
+
+        int aX = 0, aY = 0, aZ = 0;
+        int bX = 0, bY = 0, bZ = 0;
+        switch (face.getAxis()) {
+            case X -> {
+                aY = cornerOffset(vy);
+                bZ = cornerOffset(vz);
+            }
+            case Y -> {
+                aX = cornerOffset(vx);
+                bZ = cornerOffset(vz);
+            }
+            case Z -> {
+                aX = cornerOffset(vx);
+                bY = cornerOffset(vy);
+            }
+        }
+
+        int p1X = baseX + aX, p1Y = baseY + aY, p1Z = baseZ + aZ;
+        int p2X = baseX + bX, p2Y = baseY + bY, p2Z = baseZ + bZ;
+        int p3X = p1X + bX, p3Y = p1Y + bY, p3Z = p1Z + bZ;
+
+        int l0 = lightAt(snapshot, baseX, baseY, baseZ, fallbackLight);
+        int l1 = lightAt(snapshot, p1X, p1Y, p1Z, fallbackLight);
+        int l2 = lightAt(snapshot, p2X, p2Y, p2Z, fallbackLight);
+        int l3 = lightAt(snapshot, p3X, p3Y, p3Z, fallbackLight);
         int packed = averagePackedLight(l0, l1, l2, l3);
-        int sides = (solidAt(snapshot, p1) ? 1 : 0) + (solidAt(snapshot, p2) ? 1 : 0);
-        int corner = sides == 2 ? 0 : (solidAt(snapshot, p3) ? 1 : 0);
+        int sides = (solidAt(snapshot, p1X, p1Y, p1Z) ? 1 : 0)
+                + (solidAt(snapshot, p2X, p2Y, p2Z) ? 1 : 0);
+        int corner = sides == 2 || !solidAt(snapshot, p3X, p3Y, p3Z) ? 0 : 1;
         float shade = 1.0f - (sides + corner) * 0.12f;
         int channel = Math.max(0, Math.min(255, Math.round(255.0f * shade)));
         int color = (channel << 24) | (channel << 16) | (channel << 8) | channel;
@@ -196,17 +213,14 @@ public final class SpaceRendererBlockModelMesher {
         return coordinate <= 0.001f ? -1 : coordinate >= 0.999f ? 1 : 0;
     }
 
-    private static int[] add(int[] first, int[] second) {
-        return new int[]{first[0] + second[0], first[1] + second[1], first[2] + second[2]};
-    }
-
-    private static int lightAt(SpaceRendererSectionSnapshot snapshot, int[] pos, int fallback) {
-        try { return snapshot.packedLight(pos[0], pos[1], pos[2]); }
+    private static int lightAt(SpaceRendererSectionSnapshot snapshot,
+            int x, int y, int z, int fallback) {
+        try { return snapshot.packedLight(x, y, z); }
         catch (IndexOutOfBoundsException ignored) { return fallback; }
     }
 
-    private static boolean solidAt(SpaceRendererSectionSnapshot snapshot, int[] pos) {
-        try { return snapshot.blockState(pos[0], pos[1], pos[2]).isSolidRender(); }
+    private static boolean solidAt(SpaceRendererSectionSnapshot snapshot, int x, int y, int z) {
+        try { return snapshot.blockState(x, y, z).isSolidRender(); }
         catch (IndexOutOfBoundsException ignored) { return false; }
     }
 

@@ -6,7 +6,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 
 - Revision-safe, dimension-aware section identity and lifecycle management.
 - Immutable block-state and model snapshots with bounded memory accounting.
-- Bounded asynchronous CPU meshing, including baked block models, biome tint, packed light, ambient occlusion, and fluids.
+- Bounded asynchronous CPU meshing, including baked block models, biome tint, packed light, ambient occlusion, and fluids. The per-vertex lighting/AO hot path uses scalar neighbor coordinates to avoid temporary array allocation.
 - Conservative visibility traversal with safe frustum fallback.
 - GPU mesh ownership/cache, bounded upload handoff, render-thread uploads, and fenced retirement.
 - Immutable visible-frame capture, native render-group draw plans, material-aware batching, and camera-sorted translucent index buffers.
@@ -17,7 +17,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - Captured-state group submission API and a live, fail-closed render-group preflight hook that captures the active vanilla pass, validates target identity plus unchanged viewport/scissor state, checks exact vanilla draw identity coverage within every group layer, revalidates atlas/lightmap texture and sampler identity, and publishes missing-resource and fixed-function mismatch diagnostics.
 - The live preflight exposes its validated pass snapshot only as a render-thread, callback-scoped borrowed reference; every new group preflight clears the previous reference before attempting capture, preventing stale snapshot reuse.
 - An experimental live submission path now connects the callback-scoped snapshot, frame-matched camera, device-aware uniform ring, and guarded draw executor. It is disabled by default and requires `-Dplanetessentials.spaceRenderer.experimentalReplacement=true`; only complete submissions and indeterminate post-submit failures cancel vanilla, while safe pre-submit failures retain vanilla. This opt-in is for controlled developer testing only, not evidence of visual parity.
-- A separately tested replacement-decision policy: skipped/pre-submission failures preserve vanilla; completed submissions cancel vanilla; indeterminate post-submission failures also cancel vanilla to avoid duplicate draws. This policy is not yet connected to the live hook.
+- The live experimental hook uses the separately tested replacement-decision policy: skipped/pre-submission failures preserve vanilla; completed submissions cancel vanilla; indeterminate post-submission failures also cancel vanilla to avoid duplicate draws.
 
 ## Remaining work before replacement
 

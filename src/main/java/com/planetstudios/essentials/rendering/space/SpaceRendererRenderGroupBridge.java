@@ -196,7 +196,7 @@ public final class SpaceRendererRenderGroupBridge {
                     "Space Renderer group submission failed before GPU submission; retaining vanilla. Frame {}: {}",
                     attempt.frameSequence(), attempt.failureMessage());
         }
-        return !attempt.vanillaFallbackSafe();
+        return SpaceRendererGroupReplacementPolicy.decide(attempt).shouldCancelVanilla();
     }
 
     /** Last terminal experimental submission result, for diagnostics only. */
