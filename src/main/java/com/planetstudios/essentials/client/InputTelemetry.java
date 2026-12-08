@@ -22,12 +22,12 @@ public final class InputTelemetry {
     }
 
     public static synchronized int leftCps() {
-        trim(LEFT_CLICKS, System.currentTimeMillis());
+        trim(LEFT_CLICKS, System.nanoTime());
         return LEFT_CLICKS.size();
     }
 
     public static synchronized int rightCps() {
-        trim(RIGHT_CLICKS, System.currentTimeMillis());
+        trim(RIGHT_CLICKS, System.nanoTime());
         return RIGHT_CLICKS.size();
     }
 
