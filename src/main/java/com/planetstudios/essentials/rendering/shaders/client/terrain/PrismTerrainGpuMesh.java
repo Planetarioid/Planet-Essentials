@@ -24,7 +24,9 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
         sectionX=data.sectionX(); sectionY=data.sectionY(); sectionZ=data.sectionZ();
         materialId=data.materialId(); stage=data.stage(); vertexCount=data.vertexCount();
         gpuBytes=data.byteSize(); sourceHash=data.contentHash(); this.vertexBuffer=vertexBuffer;
-        if (baseVertex < 0) throw new IllegalArgumentException("Terrain base vertex cannot be negative");
+        if (!sharedRangeFits(vertexBuffer.size(), baseVertex, vertexCount)) {
+            throw new IllegalArgumentException("Terrain mesh range exceeds its backing GPU vertex buffer");
+        }
         this.baseVertex = baseVertex;
         this.releaseAction = Objects.requireNonNull(releaseAction, "releaseAction");
         if (data.hasQuadCenters()) {
@@ -74,6 +76,17 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
     public boolean isOpen() { return !closed; }
     /** First vertex of this mesh within its backing GPU buffer. */
     public int baseVertex() { return baseVertex; }
+
+    /**
+     * Validates a base-vertex range using the exact V1 vertex stride. Long
+     * arithmetic prevents an overflowing end vertex from passing the bounds check.
+     */
+    static boolean sharedRangeFits(long bufferSizeBytes, int baseVertex, int vertexCount) {
+        if (bufferSizeBytes < 0 || baseVertex < 0 || vertexCount <= 0 || vertexCount % 4 != 0) return false;
+        long endVertex = (long) baseVertex + (long) vertexCount;
+        long endBytes = endVertex * (long) PrismTerrainVertexLayout.STRIDE;
+        return endBytes <= bufferSizeBytes;
+    }
 
     /** Creates a mesh view over shared storage; the release callback returns its region after GPU retirement. */
     public static PrismTerrainGpuMesh shared(PrismTerrainVertexData data, GpuBuffer vertexBuffer,

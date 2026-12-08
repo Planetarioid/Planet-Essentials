@@ -21,7 +21,9 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     private boolean closed;
     public SpaceRendererGpuCache() { this(DEFAULT_MAX_BYTES); }
     public SpaceRendererGpuCache(long maxBytes) {
-        if (maxBytes <= 0) throw new IllegalArgumentException("GPU cache budget must be positive");
+        if (maxBytes < 36L || maxBytes > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("GPU cache budget must fit at least one terrain vertex and one GPU buffer");
+        }
         this.maxBytes = maxBytes;
     }
     public boolean upload(GpuDevice device, SpaceRendererSectionManager.BuildToken token, SpaceRendererMesh mesh) {
