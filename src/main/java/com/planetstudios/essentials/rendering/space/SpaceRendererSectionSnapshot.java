@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -91,6 +92,9 @@ public final class SpaceRendererSectionSnapshot {
         int[][] tints = new int[STATE_COUNT][];
         FluidSample[] fluids = new FluidSample[STATE_COUNT];
         FluidVisual[] fluidVisuals = new FluidVisual[STATE_COUNT];
+        // Many cells share the same atlas sprites. Reuse immutable UV records
+        // instead of allocating duplicate metadata for every fluid block.
+        Map<TextureAtlasSprite, FluidSprite> fluidSpriteCache = new IdentityHashMap<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         var minecraft = Minecraft.getInstance();
         var blockRenderer = minecraft.getBlockRenderer();
@@ -121,8 +125,9 @@ public final class SpaceRendererSectionSnapshot {
                                 TextureAtlasSprite overlay = sprites.length >= 3 ? sprites[2] : null;
                                 // Visual records contain only primitive UVs, identifiers, and resolved tint.
                                 fluidVisuals[index] = new FluidVisual(
-                                        FluidSprite.from(sprites[0]), FluidSprite.from(sprites[1]),
-                                        overlay == null ? null : FluidSprite.from(overlay),
+                                        fluidSpriteCache.computeIfAbsent(sprites[0], FluidSprite::from),
+                                        fluidSpriteCache.computeIfAbsent(sprites[1], FluidSprite::from),
+                                        overlay == null ? null : fluidSpriteCache.computeIfAbsent(overlay, FluidSprite::from),
                                         handler.getFluidColor(region, pos, fluidState));
                             }
                         }
@@ -289,10 +294,19 @@ public final class SpaceRendererSectionSnapshot {
         for (FluidSample fluid : fluidSamples) {
             if (fluid != null) bytes += 48L + (long) fluid.typeId().length() * Character.BYTES;
         }
+        Map<FluidSprite, Boolean> countedSprites = new IdentityHashMap<>();
         for (FluidVisual visual : fluidVisuals) {
-            if (visual != null) {
-                bytes += 32L + spriteBytes(visual.still()) + spriteBytes(visual.flowing())
-                        + (visual.overlay() == null ? 0L : spriteBytes(visual.overlay()));
+            if (visual == null) continue;
+            bytes += 32L;
+            if (countedSprites.put(visual.still(), Boolean.TRUE) == null) {
+                bytes += spriteBytes(visual.still());
+            }
+            if (countedSprites.put(visual.flowing(), Boolean.TRUE) == null) {
+                bytes += spriteBytes(visual.flowing());
+            }
+            if (visual.overlay() != null
+                    && countedSprites.put(visual.overlay(), Boolean.TRUE) == null) {
+                bytes += spriteBytes(visual.overlay());
             }
         }
         return bytes;

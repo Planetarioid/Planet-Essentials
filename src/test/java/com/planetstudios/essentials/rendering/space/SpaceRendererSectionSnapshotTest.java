@@ -92,6 +92,40 @@ class SpaceRendererSectionSnapshotTest {
         assertNull(snapshot.fluidVisual(0, 0, 0));
     }
 
+    @Test void estimatedBytesCountsSharedFluidSpritesOnlyOnce() {
+        var key = new SpaceRendererSectionManager.SectionKey("minecraft:overworld", 0, 0, 0);
+        var states = new net.minecraft.world.level.block.state.BlockState[SpaceRendererSectionSnapshot.STATE_COUNT];
+        java.util.Arrays.fill(states, Blocks.AIR.defaultBlockState());
+        var fluids = new SpaceRendererSectionSnapshot.FluidSample[SpaceRendererSectionSnapshot.STATE_COUNT];
+        fluids[index(1, 1, 1)] = new SpaceRendererSectionSnapshot.FluidSample(
+                "minecraft:water", 1, 1, 0, 0, 0, true);
+        fluids[index(2, 1, 1)] = new SpaceRendererSectionSnapshot.FluidSample(
+                "minecraft:water", 1, 1, 0, 0, 0, true);
+
+        var sharedStill = new SpaceRendererSectionSnapshot.FluidSprite("atlas", 0, 0, 0.25f, 0.25f);
+        var sharedFlowing = new SpaceRendererSectionSnapshot.FluidSprite("atlas", 0.25f, 0, 0.5f, 0.25f);
+        var sharedVisuals = new SpaceRendererSectionSnapshot.FluidVisual[SpaceRendererSectionSnapshot.STATE_COUNT];
+        sharedVisuals[index(1, 1, 1)] = new SpaceRendererSectionSnapshot.FluidVisual(
+                sharedStill, sharedFlowing, null, 0xFFFFFFFF);
+        sharedVisuals[index(2, 1, 1)] = new SpaceRendererSectionSnapshot.FluidVisual(
+                sharedStill, sharedFlowing, null, 0xFFFFFFFF);
+
+        var distinctVisuals = new SpaceRendererSectionSnapshot.FluidVisual[SpaceRendererSectionSnapshot.STATE_COUNT];
+        distinctVisuals[index(1, 1, 1)] = sharedVisuals[index(1, 1, 1)];
+        distinctVisuals[index(2, 1, 1)] = new SpaceRendererSectionSnapshot.FluidVisual(
+                new SpaceRendererSectionSnapshot.FluidSprite("atlas", 0, 0, 0.25f, 0.25f),
+                new SpaceRendererSectionSnapshot.FluidSprite("atlas", 0.25f, 0, 0.5f, 0.25f),
+                null, 0xFFFFFFFF);
+
+        var shared = SpaceRendererSectionSnapshot.fromStates(key, states, fullBrightLights(),
+                new int[SpaceRendererSectionSnapshot.STATE_COUNT][], fluids, sharedVisuals);
+        var distinct = SpaceRendererSectionSnapshot.fromStates(key, states, fullBrightLights(),
+                new int[SpaceRendererSectionSnapshot.STATE_COUNT][], fluids, distinctVisuals);
+
+        assertTrue(distinct.estimatedBytes() > shared.estimatedBytes(),
+                "shared sprite records should be accounted once per snapshot");
+    }
+
     @Test void rejectsInvalidFluidSpriteMetadata() {
         assertThrows(NullPointerException.class, () -> new SpaceRendererSectionSnapshot.FluidSprite(null, 0, 0, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new SpaceRendererSectionSnapshot.FluidSprite("atlas", 0.8f, 0, 0.2f, 1));

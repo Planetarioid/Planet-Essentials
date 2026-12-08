@@ -5,7 +5,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 ## Implemented foundations
 
 - Revision-safe, dimension-aware section identity and lifecycle management.
-- Immutable block-state and model snapshots with bounded memory accounting.
+- Immutable block-state and model snapshots with bounded memory accounting, including deduplicated fluid-sprite metadata.
 - Bounded asynchronous CPU meshing, including baked block models, biome tint, packed light, ambient occlusion, and fluids. The per-vertex lighting/AO hot path uses scalar neighbor coordinates to avoid temporary array allocation.
 - Conservative visibility traversal with safe frustum fallback.
 - GPU mesh ownership/cache, bounded upload handoff, render-thread uploads, fenced retirement, and explicit cache invalidation when Minecraft replaces its GPU device.
@@ -35,7 +35,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - GPU creation, mutation, upload, and disposal remain on the render thread.
 - Every asynchronous result is checked against its current section revision before upload.
 - Unknown or incomplete visibility data must not hide terrain.
-- Replaced GPU allocations remain alive until prior commands have passed a GPU fence.
+- Replaced GPU allocations remain alive until prior commands have passed a GPU fence; resources from a replaced device are retired against their owning device rather than a new device's fence queue.
 - Translucent sorting and native layer ordering must match Minecraft's behavior.
 - A terminal submission result must be internally consistent: completed results report a positive draw count; pre-submission failures report zero; post-submission failures report an indeterminate count.
 - Vanilla remains authoritative until the full render group can be replaced without missing draws or state.

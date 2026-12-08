@@ -47,6 +47,7 @@ public final class SpaceRendererCaptureRuntime {
     private static volatile SpaceRendererDrawPlan currentDrawPlan = SpaceRendererDrawPlan.empty(1);
     private static volatile CameraPosition currentCameraPosition = new CameraPosition(0.0, 0.0, 0.0, 1);
     private static final List<SpaceRendererSortedIndexBuffer> SORTED_INDEX_BUFFERS = new ArrayList<>();
+    private static GpuDevice sortedIndexOwnerDevice;
     private static long sortedIndexBytes;
     private static volatile boolean closed;
 
@@ -267,6 +268,7 @@ public final class SpaceRendererCaptureRuntime {
             requiredBytes += (long) draw.indices().length * Short.BYTES;
             if (requiredBytes > MAX_SORTED_INDEX_BYTES_PER_FRAME) return;
         }
+        sortedIndexOwnerDevice = device;
         try {
             for (var draw : sorted) {
                 SpaceRendererSortedIndexBuffer uploaded = SpaceRendererSortedIndexBuffer.upload(device, draw);
@@ -288,12 +290,23 @@ public final class SpaceRendererCaptureRuntime {
         RenderSystem.assertOnRenderThread();
         if (SORTED_INDEX_BUFFERS.isEmpty()) {
             sortedIndexBytes = 0;
+            sortedIndexOwnerDevice = null;
             return;
         }
         List<SpaceRendererSortedIndexBuffer> retired = List.copyOf(SORTED_INDEX_BUFFERS);
         SORTED_INDEX_BUFFERS.clear();
         sortedIndexBytes = 0;
-        RenderSystem.queueFencedTask(() -> closeRetiredSortedIndexBuffers(retired));
+        GpuDevice currentDevice = RenderSystem.getDevice();
+        boolean sameDevice = sortedIndexOwnerDevice != null
+                && sortedIndexOwnerDevice == currentDevice;
+        sortedIndexOwnerDevice = null;
+        if (sameDevice) {
+            RenderSystem.queueFencedTask(() -> closeRetiredSortedIndexBuffers(retired));
+        } else {
+            // The old device's commands/fence queue no longer exists. Close its
+            // buffers directly instead of queuing their retirement on a new device.
+            closeRetiredSortedIndexBuffers(retired);
+        }
     }
 
     /** Runs only after the GPU fence associated with the retiring frame completes. */
