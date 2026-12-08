@@ -235,8 +235,8 @@ public record SpaceRendererVanillaPassSnapshot(
      * runtime GPU-state parity still require separate validation.
      */
     public CapturedStateReadinessReport assessCapturedStateReadiness() {
-        java.util.Set<String> requiredUniforms = java.util.Set.of(
-                "Projection", "Fog", "Globals", "Lighting");
+        java.util.Set<String> requiredUniforms =
+                SpaceRendererTerrainPipelines.requiredCapturedUniforms();
         java.util.Set<String> availableUniforms = defaultUniforms.availableNames();
         java.util.Set<String> missingUniforms = new java.util.HashSet<>(requiredUniforms);
         missingUniforms.removeAll(availableUniforms);
@@ -521,27 +521,47 @@ public record SpaceRendererVanillaPassSnapshot(
             return Set.copyOf(names);
         }
 
-        /** Rebinds exactly the default-uniform resources captured in this snapshot. */
-        public Set<String> bindTo(RenderPass pass) {
+        /**
+         * Rebinds only the default-uniform blocks declared by the selected
+         * pipeline. Capturing additional vanilla resources does not make them
+         * legal bindings for a custom pipeline that does not declare them.
+         */
+        public Set<String> bindTo(RenderPass pass, Set<String> requestedNames) {
             Objects.requireNonNull(pass, "pass");
+            Objects.requireNonNull(requestedNames, "requestedNames");
+            Set<String> supported = Set.of("Projection", "Fog", "Globals", "Lighting");
+            if (!supported.containsAll(requestedNames)) {
+                throw new IllegalArgumentException("Unknown captured default uniform requested");
+            }
             HashSet<String> names = new HashSet<>();
-            if (projection != null) {
-                pass.setUniform("Projection", projection);
-                names.add("Projection");
-            }
-            if (fog != null) {
-                pass.setUniform("Fog", fog);
-                names.add("Fog");
-            }
-            if (globals != null) {
-                pass.setUniform("Globals", globals);
-                names.add("Globals");
-            }
-            if (lighting != null) {
-                pass.setUniform("Lighting", lighting);
-                names.add("Lighting");
+            for (String name : requestedNames) {
+                switch (name) {
+                    case "Projection" -> {
+                        if (projection == null) throw new IllegalStateException("Missing captured Projection uniform");
+                        pass.setUniform(name, projection);
+                    }
+                    case "Fog" -> {
+                        if (fog == null) throw new IllegalStateException("Missing captured Fog uniform");
+                        pass.setUniform(name, fog);
+                    }
+                    case "Globals" -> {
+                        if (globals == null) throw new IllegalStateException("Missing captured Globals uniform");
+                        pass.setUniform(name, globals);
+                    }
+                    case "Lighting" -> {
+                        if (lighting == null) throw new IllegalStateException("Missing captured Lighting uniform");
+                        pass.setUniform(name, lighting);
+                    }
+                    default -> throw new IllegalArgumentException("Unsupported captured uniform: " + name);
+                }
+                names.add(name);
             }
             return Set.copyOf(names);
+        }
+
+        /** Rebinds all captured resources; use the pipeline-scoped overload for custom pipelines. */
+        public Set<String> bindTo(RenderPass pass) {
+            return bindTo(pass, availableNames());
         }
     }
 }

@@ -255,7 +255,7 @@ public final class SpaceRendererDrawExecutor {
                 if (capturedUniforms == null) {
                     RenderSystem.bindDefaultUniforms(pass);
                 } else {
-                    capturedUniforms.bindTo(pass);
+                    capturedUniforms.bindTo(pass, SpaceRendererTerrainPipelines.requiredCapturedUniforms());
                 }
                 pass.setUniform("DynamicTransforms", dynamicTransforms);
                 pass.bindTexture(BLOCK_ATLAS_SAMPLER, blockAtlas, blockAtlasSampler);

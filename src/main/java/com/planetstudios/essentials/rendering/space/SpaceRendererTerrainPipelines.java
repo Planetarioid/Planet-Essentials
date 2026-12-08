@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Native Minecraft pipelines for Space Renderer terrain.
@@ -19,6 +20,8 @@ import java.util.List;
  */
 public final class SpaceRendererTerrainPipelines {
     private static final String NAMESPACE = "planet_essentials";
+    /** Default uniform blocks actually imported by the Space Renderer terrain shaders. */
+    private static final Set<String> CAPTURED_UNIFORMS = Set.of("Projection", "Fog");
     private static final RenderPipeline.Snippet TERRAIN_SNIPPET = RenderPipeline.builder()
             .withVertexShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/space_terrain"))
             .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/space_terrain"))
@@ -60,6 +63,10 @@ public final class SpaceRendererTerrainPipelines {
 
     /** Forces static pipeline registration during client initialization. */
     public static void initialize() {}
+
+    public static Set<String> requiredCapturedUniforms() {
+        return CAPTURED_UNIFORMS;
+    }
 
     public static List<RenderPipeline> all() {
         return List.of(SOLID, CUTOUT, TRANSLUCENT, TRIPWIRE);

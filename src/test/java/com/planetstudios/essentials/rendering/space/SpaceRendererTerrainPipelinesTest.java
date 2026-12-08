@@ -26,6 +26,18 @@ class SpaceRendererTerrainPipelinesTest {
     }
 
     @Test
+    void declaresOnlyTheDefaultUniformBlocksConsumedByItsShader() {
+        assertEquals(java.util.Set.of("Projection", "Fog"),
+                SpaceRendererTerrainPipelines.requiredCapturedUniforms());
+        for (RenderPipeline pipeline : SpaceRendererTerrainPipelines.all()) {
+            assertTrue(pipeline.getUniforms().containsKey("Projection"));
+            assertTrue(pipeline.getUniforms().containsKey("Fog"));
+            assertFalse(pipeline.getUniforms().containsKey("Globals"));
+            assertFalse(pipeline.getUniforms().containsKey("Lighting"));
+        }
+    }
+
+    @Test
     void translucentPipelineBlendsWithoutWritingDepth() {
         assertTrue(SpaceRendererTerrainPipelines.TRANSLUCENT.getBlendFunction().isPresent());
         assertFalse(SpaceRendererTerrainPipelines.TRANSLUCENT.isWriteDepth());
