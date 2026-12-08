@@ -229,7 +229,7 @@ public final class SpaceRendererFluidMesher {
 
         // Fabric's optional third fluid sprite is specifically the overlay behind
         // occluding transparent blocks such as glass and leaves.
-        var sideSprite = overlaySprite != null && neighborState.canOcclude()
+        var sideSprite = overlaySprite != null && neighborState.shouldDisplayFluidOverlay()
                 ? overlaySprite : flowingSprite;
         output.add(new Quad(withSpriteUv(bottomA, sideSprite), withSpriteUv(bottomB, sideSprite),
                 withSpriteUv(topB, sideSprite), withSpriteUv(topA, sideSprite),
