@@ -75,14 +75,14 @@ public final class SpaceRendererRenderGroupBridge {
             SpaceRendererVanillaPassSnapshot snapshot =
                     SpaceRendererVanillaPassSnapshot.capture(input, group, blockAtlasSampler);
             snapshot.validateCurrent(RenderSystem.getDevice(), input, blockAtlasSampler);
-            // Publish only after identity and live target/viewport/scissor checks succeed.
-            // The next preflight invalidates this borrowed reference.
-            lastValidatedSnapshot = snapshot;
+            // Complete every readiness check before publishing the borrowed snapshot.
+            // If assessment throws, the catch path leaves the callback with no snapshot.
             SpaceRendererVanillaPassSnapshot.CapturedStateReadinessReport report =
                     snapshot.assessCapturedStateReadiness();
             FallbackReason reason = report.capturedStateMatches()
                     ? FallbackReason.RUNTIME_PARITY_UNVERIFIED
                     : FallbackReason.CAPTURED_STATE_MISMATCH;
+            lastValidatedSnapshot = snapshot;
             return publish(new Preflight(groupPlan.frameSequence(), groupPlan.drawCount(),
                     reason, true, report.missingResources(), report.pipelineDifferences(),
                     report.wireframe()));
