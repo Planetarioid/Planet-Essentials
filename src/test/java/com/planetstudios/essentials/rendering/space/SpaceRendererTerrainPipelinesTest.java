@@ -33,6 +33,20 @@ class SpaceRendererTerrainPipelinesTest {
     }
 
     @Test
+    void vanillaStateVariantsPreserveEveryComparedFixedFunctionField() {
+        for (net.minecraft.client.renderer.chunk.ChunkSectionLayer layer
+                : net.minecraft.client.renderer.chunk.ChunkSectionLayer.values()) {
+            RenderPipeline vanilla = layer.pipeline();
+            var vanillaState = SpaceRendererVanillaPassSnapshot.PipelineState.capture(vanilla);
+            RenderPipeline custom = SpaceRendererVanillaPipelineCache.buildForVanillaState(
+                    SpaceRendererDrawExecutor.pipelineForLayer(layer), vanilla, vanillaState);
+            assertTrue(vanillaState.fixedFunctionDifferences(
+                    SpaceRendererVanillaPassSnapshot.PipelineState.capture(custom)).isEmpty(),
+                    "Space Renderer must preserve the vanilla fixed-function state for " + layer);
+        }
+    }
+
+    @Test
     void translucentPipelineBlendsWithoutWritingDepth() {
         assertTrue(SpaceRendererTerrainPipelines.TRANSLUCENT.getBlendFunction().isPresent());
         assertFalse(SpaceRendererTerrainPipelines.TRANSLUCENT.isWriteDepth());

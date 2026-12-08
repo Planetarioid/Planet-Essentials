@@ -13,7 +13,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - Native terrain shader pipelines, section-uniform uploads, and a draw executor. Captured default uniforms are rebound by pipeline contract: Space Renderer requests only the `Projection` and `Fog` blocks its shader imports, rather than blindly binding every vanilla default block.
 - Native 1.21.11 fog uniform integration and spherical/cylindrical fog evaluation in the Space Renderer terrain shaders; runtime visual parity still requires in-game verification.
 - Vanilla render-group snapshots for attachments, atlas/lightmap, default uniforms, per-layer pipelines, explicit color/depth clear options, and viewport/scissor state revalidation at submission.
-- Per-layer fixed-function pipeline parity diagnostics comparing depth, blend, culling, write masks, polygon mode, logic ops, and polygon offset; mismatches are reported by native layer and must retain vanilla fallback.
+- Per-layer pipeline variants clone vanilla depth, blend, culling, write masks, polygon mode, logic ops, and polygon offset while retaining Space Renderer shader sources and vertex layout; parity diagnostics still verify the resulting state.
 - Captured-state group submission API and a live, fail-closed render-group preflight hook that captures the active vanilla pass, validates target identity plus unchanged viewport/scissor state, checks exact vanilla draw identity coverage within every group layer, revalidates atlas/lightmap texture and sampler identity, and publishes missing-resource and fixed-function mismatch diagnostics.
 - The live preflight exposes its validated pass snapshot only as a render-thread, callback-scoped borrowed reference; every new group preflight clears the previous reference before attempting capture, and readiness assessment must finish before the new snapshot is published.
 - An experimental live submission path now connects the callback-scoped snapshot, frame-matched camera, device-aware uniform ring, and guarded draw executor. It is disabled by default and requires `-Dplanetessentials.spaceRenderer.experimentalReplacement=true`; only complete submissions and indeterminate post-submit failures cancel vanilla, while safe pre-submit failures retain vanilla. This opt-in is for controlled developer testing only, not evidence of visual parity.
@@ -55,7 +55,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 | Draw executor and captured-state group submission | Implemented, CI passed |
 | Vanilla pass snapshots and state validation | Implemented, CI passed; runtime parity pending |
 | Exact viewport/scissor capture and replay | Implemented, CI passed |
-| Fixed-function pipeline parity diagnostics | Implemented, CI passed; runtime backend parity pending |
+| Cached vanilla-state Space Renderer pipeline variants and fixed-function parity tests | Implemented, CI pending; runtime backend parity pending |
 | Shared render-pass owner for captured groups | Implemented, CI passed |
 | Live render-group preflight and diagnostics | Implemented, CI passed; replacement disabled |
 | Replacement decision policy and terminal-result validation | Implemented, CI passed |

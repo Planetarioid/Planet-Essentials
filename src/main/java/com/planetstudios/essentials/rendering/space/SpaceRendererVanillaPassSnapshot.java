@@ -212,8 +212,9 @@ public record SpaceRendererVanillaPassSnapshot(
         for (ChunkSectionLayer layer : layers) {
             LayerPipelineInput vanilla = layerPipelines.get(layer);
             if (!vanilla.pipelineApplied()) continue;
-            PipelineState candidate = PipelineState.capture(
-                    SpaceRendererDrawExecutor.pipelineForLayer(layer));
+            RenderPipeline candidatePipeline =
+                    SpaceRendererVanillaPipelineCache.resolve(layer, vanilla);
+            PipelineState candidate = PipelineState.capture(candidatePipeline);
             List<String> layerDifferences = vanilla.state().orElseThrow()
                     .fixedFunctionDifferences(candidate);
             if (wireframe) {

@@ -61,7 +61,7 @@ public final class SpaceRendererDrawExecutor {
                 cameraX, cameraY, cameraZ,
                 snapshot.blockAtlas(), snapshot.blockAtlasSampler(),
                 snapshot.lightmap(), snapshot.lightmapSampler(),
-                snapshot.defaultUniforms(), snapshot.modelView());
+                snapshot.defaultUniforms(), snapshot.modelView(), snapshot);
     }
 
     /**
@@ -217,7 +217,7 @@ public final class SpaceRendererDrawExecutor {
             GpuTextureView blockAtlas, GpuSampler blockAtlasSampler,
             GpuTextureView lightmap, GpuSampler lightmapSampler) {
         return submitInternal(pass, plan, sectionUniforms, cameraX, cameraY, cameraZ,
-                blockAtlas, blockAtlasSampler, lightmap, lightmapSampler, null, null);
+                blockAtlas, blockAtlasSampler, lightmap, lightmapSampler, null, null, null);
     }
 
     private static SubmissionResult submitInternal(RenderPass pass,
@@ -227,7 +227,8 @@ public final class SpaceRendererDrawExecutor {
             GpuTextureView blockAtlas, GpuSampler blockAtlasSampler,
             GpuTextureView lightmap, GpuSampler lightmapSampler,
             SpaceRendererVanillaPassSnapshot.DefaultUniformInputs capturedUniforms,
-            Matrix4f capturedModelView) {
+            Matrix4f capturedModelView,
+            SpaceRendererVanillaPassSnapshot capturedSnapshot) {
         RenderSystem.assertOnRenderThread();
         Objects.requireNonNull(pass, "pass");
         Objects.requireNonNull(plan, "plan");
@@ -251,7 +252,10 @@ public final class SpaceRendererDrawExecutor {
                     new Matrix4f());
 
             for (SpaceRendererDrawPlan.Batch batch : plan.batches()) {
-                pass.setPipeline(pipelineForLayer(batch.layer()));
+                pass.setPipeline(capturedSnapshot == null
+                        ? pipelineForLayer(batch.layer())
+                        : SpaceRendererVanillaPipelineCache.resolve(
+                                batch.layer(), capturedSnapshot.layerPipelines().get(batch.layer())));
                 if (capturedUniforms == null) {
                     RenderSystem.bindDefaultUniforms(pass);
                 } else {
