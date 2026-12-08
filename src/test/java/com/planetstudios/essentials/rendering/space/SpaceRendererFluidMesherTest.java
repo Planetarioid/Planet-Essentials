@@ -102,9 +102,9 @@ class SpaceRendererFluidMesherTest {
         assertEquals(com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage.BEFORE_TRANSLUCENT,
                 payload.data().stage());
         assertEquals(atlas, payload.data().materialId());
-        assertEquals(5, payload.data().quadCount());
+        assertEquals(6, payload.data().quadCount());
         assertTrue(payload.data().hasQuadCenters());
-        assertEquals(15, payload.data().quadCount() * 3);
+        assertEquals(18, payload.data().quadCount() * 3);
         var vertices = payload.data().readOnlyBuffer().order(java.nio.ByteOrder.LITTLE_ENDIAN);
         assertEquals(0.1f, vertices.getFloat(12), 0.0001f);
         assertEquals(0.2f, vertices.getFloat(16), 0.0001f);
@@ -117,9 +117,21 @@ class SpaceRendererFluidMesherTest {
                 cell(4, 5, 6, "minecraft:water", 1.0f))).getFirst();
 
         assertEquals("minecraft:water", geometry.typeId());
-        assertEquals(5, geometry.quadCount());
+        assertEquals(6, geometry.quadCount());
         assertEquals(1, countFacing(geometry, 0, 1, 0));
+        assertEquals(1, countFacing(geometry, 0, -1, 0));
         assertEquals(4, countVertical(geometry));
+    }
+
+    @Test
+    void suppressesBottomFaceWhenAFullBlockOccludesIt() {
+        var snapshot = snapshotWithFluidAndNeighborBlock(
+                cell(4, 5, 6, "minecraft:water", 1.0f), 4, 4, 6, Blocks.STONE.defaultBlockState());
+
+        var geometry = SpaceRendererFluidMesher.build(snapshot).getFirst();
+
+        assertEquals(0, countFacing(geometry, 0, -1, 0));
+        assertEquals(5, geometry.quadCount());
     }
 
     @Test
@@ -248,6 +260,24 @@ class SpaceRendererFluidMesherTest {
         return SpaceRendererSectionSnapshot.fromStates(
                 new SpaceRendererSectionManager.SectionKey("minecraft:overworld", 0, 0, 0),
                 states, lights, new int[SpaceRendererSectionSnapshot.STATE_COUNT][], samples, visuals);
+    }
+
+    private static SpaceRendererSectionSnapshot snapshotWithFluidAndNeighborBlock(
+            Cell fluid, int blockX, int blockY, int blockZ,
+            net.minecraft.world.level.block.state.BlockState neighborState) {
+        var states = new net.minecraft.world.level.block.state.BlockState[SpaceRendererSectionSnapshot.STATE_COUNT];
+        Arrays.fill(states, Blocks.AIR.defaultBlockState());
+        states[index(fluid.x, fluid.y, fluid.z)] = fluid.typeId.equals("minecraft:water")
+                ? Blocks.WATER.defaultBlockState() : Blocks.LAVA.defaultBlockState();
+        states[index(blockX, blockY, blockZ)] = neighborState;
+        var samples = new SpaceRendererSectionSnapshot.FluidSample[SpaceRendererSectionSnapshot.STATE_COUNT];
+        samples[index(fluid.x, fluid.y, fluid.z)] = new SpaceRendererSectionSnapshot.FluidSample(
+                fluid.typeId, fluid.height, fluid.height, 0.0f, 0.0f, 0.0f, fluid.height == 1.0f);
+        int[] lights = new int[SpaceRendererSectionSnapshot.STATE_COUNT];
+        Arrays.fill(lights, 0x00F000F0);
+        return SpaceRendererSectionSnapshot.fromStates(
+                new SpaceRendererSectionManager.SectionKey("minecraft:overworld", 0, 0, 0),
+                states, lights, new int[SpaceRendererSectionSnapshot.STATE_COUNT][], samples);
     }
 
     private static SpaceRendererSectionSnapshot snapshotWithFluids(Cell... cells) {

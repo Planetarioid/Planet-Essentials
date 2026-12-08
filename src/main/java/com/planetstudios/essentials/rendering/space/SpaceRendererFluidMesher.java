@@ -10,9 +10,11 @@ import com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainVertex;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainVertexData;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.HalfTransparentBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.phys.shapes.Shapes;
 
 /**
  * Builds CPU-only fluid geometry from immutable section snapshots.
@@ -44,8 +46,26 @@ public final class SpaceRendererFluidMesher {
 
                     var above = snapshot.fluidSample(x, y + 1, z);
                     boolean sameFluidAbove = above != null && sample.typeId().equals(above.typeId());
-                    boolean solidAbove = snapshot.blockState(x, y + 1, z).isSolidRender();
-                    if (!sameFluidAbove && !solidAbove) {
+                    var aboveState = snapshot.blockState(x, y + 1, z);
+                    float minTopHeight = Math.min(Math.min(heights.northWest(), heights.southWest()),
+                            Math.min(heights.southEast(), heights.northEast()));
+                    boolean renderTop = !sameFluidAbove
+                            && !isFaceOccludedByState(Direction.UP, minTopHeight, aboveState);
+
+                    var below = snapshot.fluidSample(x, y - 1, z);
+                    boolean sameFluidBelow = below != null && sample.typeId().equals(below.typeId());
+                    var belowState = snapshot.blockState(x, y - 1, z);
+                    boolean renderBottom = !isFaceOccludedByState(Direction.UP, 1.0f,
+                            snapshot.blockState(x, y, z))
+                            && !sameFluidBelow
+                            && !isFaceOccludedByState(Direction.DOWN, 0.8888889f, belowState);
+                    float bottomOffset = renderBottom ? 0.001f : 0.0f;
+
+                    if (renderBottom) {
+                        quads.add(bottomQuad(x, y, z, bottomOffset, snapshot.packedLight(x, y - 1, z),
+                                stillSprite, tintColor));
+                    }
+                    if (renderTop) {
                         var topSprite = sample.flowX() == 0.0f && sample.flowZ() == 0.0f
                                 ? stillSprite : flowingSprite;
                         quads.add(topQuad(x, y, z, heights,
@@ -53,13 +73,13 @@ public final class SpaceRendererFluidMesher {
                     }
 
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            0, -1, heights.northEast(), heights.northWest(), light, flowingSprite, overlaySprite, tintColor);
+                            0, -1, heights.northEast(), heights.northWest(), light, bottomOffset, flowingSprite, overlaySprite, tintColor);
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            0, 1, heights.southWest(), heights.southEast(), light, flowingSprite, overlaySprite, tintColor);
+                            0, 1, heights.southWest(), heights.southEast(), light, bottomOffset, flowingSprite, overlaySprite, tintColor);
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            -1, 0, heights.northWest(), heights.southWest(), light, flowingSprite, overlaySprite, tintColor);
+                            -1, 0, heights.northWest(), heights.southWest(), light, bottomOffset, flowingSprite, overlaySprite, tintColor);
                     appendSide(snapshot, quads, sample.typeId(), x, y, z,
-                            1, 0, heights.southEast(), heights.northEast(), light, flowingSprite, overlaySprite, tintColor);
+                            1, 0, heights.southEast(), heights.northEast(), light, bottomOffset, flowingSprite, overlaySprite, tintColor);
                 }
             }
         }
@@ -189,16 +209,20 @@ public final class SpaceRendererFluidMesher {
 
     private static void appendSide(SpaceRendererSectionSnapshot snapshot, List<Quad> output,
             String typeId, int x, int y, int z, int dx, int dz,
-            float firstTop, float secondTop, int light,
+            float firstTop, float secondTop, int light, float bottomOffset,
             SpaceRendererSectionSnapshot.FluidSprite flowingSprite,
             SpaceRendererSectionSnapshot.FluidSprite overlaySprite, int tintColor) {
         int neighborX = x + dx;
         int neighborZ = z + dz;
         var neighborState = snapshot.blockState(neighborX, y, neighborZ);
-        if (neighborState.isSolidRender()) return;
+        Direction direction = dx < 0 ? Direction.WEST : dx > 0 ? Direction.EAST
+                : dz < 0 ? Direction.NORTH : Direction.SOUTH;
+        var ownState = snapshot.blockState(x, y, z);
+        if (isFaceOccludedByState(direction.getOpposite(), 1.0f, ownState)) return;
 
         var neighbor = snapshot.fluidSample(neighborX, y, neighborZ);
         if (neighbor != null && typeId.equals(neighbor.typeId())) return;
+        if (isFaceOccludedByState(direction, Math.max(firstTop, secondTop), neighborState)) return;
         if (firstTop <= 0.0f && secondTop <= 0.0f) return;
 
         float faceX = x + (dx > 0 ? 1.0f : 0.0f);
@@ -211,23 +235,23 @@ public final class SpaceRendererFluidMesher {
         Vertex topB;
 
         if (dx > 0) {
-            bottomA = vertex(faceX, y, z + 1, 0, 1, light, nx, 0, nz);
-            bottomB = vertex(faceX, y, z, 1, 1, light, nx, 0, nz);
+            bottomA = vertex(faceX, y + bottomOffset, z + 1, 0, 1, light, nx, 0, nz);
+            bottomB = vertex(faceX, y + bottomOffset, z, 1, 1, light, nx, 0, nz);
             topA = vertex(faceX, y + firstTop, z + 1, 0, 0, light, nx, 0, nz);
             topB = vertex(faceX, y + secondTop, z, 1, 0, light, nx, 0, nz);
         } else if (dx < 0) {
-            bottomA = vertex(faceX, y, z, 0, 1, light, nx, 0, nz);
-            bottomB = vertex(faceX, y, z + 1, 1, 1, light, nx, 0, nz);
+            bottomA = vertex(faceX, y + bottomOffset, z, 0, 1, light, nx, 0, nz);
+            bottomB = vertex(faceX, y + bottomOffset, z + 1, 1, 1, light, nx, 0, nz);
             topA = vertex(faceX, y + firstTop, z, 0, 0, light, nx, 0, nz);
             topB = vertex(faceX, y + secondTop, z + 1, 1, 0, light, nx, 0, nz);
         } else if (dz > 0) {
-            bottomA = vertex(x, y, faceZ, 0, 1, light, nx, 0, nz);
-            bottomB = vertex(x + 1, y, faceZ, 1, 1, light, nx, 0, nz);
+            bottomA = vertex(x, y + bottomOffset, faceZ, 0, 1, light, nx, 0, nz);
+            bottomB = vertex(x + 1, y + bottomOffset, faceZ, 1, 1, light, nx, 0, nz);
             topA = vertex(x, y + firstTop, faceZ, 0, 0, light, nx, 0, nz);
             topB = vertex(x + 1, y + secondTop, faceZ, 1, 0, light, nx, 0, nz);
         } else {
-            bottomA = vertex(x + 1, y, faceZ, 0, 1, light, nx, 0, nz);
-            bottomB = vertex(x, y, faceZ, 1, 1, light, nx, 0, nz);
+            bottomA = vertex(x + 1, y + bottomOffset, faceZ, 0, 1, light, nx, 0, nz);
+            bottomB = vertex(x, y + bottomOffset, faceZ, 1, 1, light, nx, 0, nz);
             topA = vertex(x + 1, y + firstTop, faceZ, 0, 0, light, nx, 0, nz);
             topB = vertex(x, y + secondTop, faceZ, 1, 0, light, nx, 0, nz);
         }
@@ -242,6 +266,33 @@ public final class SpaceRendererFluidMesher {
         output.add(new Quad(withSpriteUv(bottomA, sideSprite), withSpriteUv(bottomB, sideSprite),
                 withSpriteUv(topB, sideSprite), withSpriteUv(topA, sideSprite),
                 sideSprite == null ? null : sideSprite.atlasId(), tintColor));
+    }
+
+    private static Quad bottomQuad(int x, int y, int z, float offset, int light,
+            SpaceRendererSectionSnapshot.FluidSprite sprite, int tintColor) {
+        float u0 = sprite == null ? 0.0f : sprite.u0();
+        float u1 = sprite == null ? 1.0f : sprite.u1();
+        float v0 = sprite == null ? 0.0f : sprite.v0();
+        float v1 = sprite == null ? 1.0f : sprite.v1();
+        return new Quad(
+                vertex(x, y + offset, z + 1, u0, v1, light, 0, -1, 0),
+                vertex(x, y + offset, z, u0, v0, light, 0, -1, 0),
+                vertex(x + 1, y + offset, z, u1, v0, light, 0, -1, 0),
+                vertex(x + 1, y + offset, z + 1, u1, v1, light, 0, -1, 0),
+                sprite == null ? null : sprite.atlasId(), tintColor);
+    }
+
+    /** Mirrors vanilla's voxel-face occlusion test for a fluid face. */
+    private static boolean isFaceOccludedByState(Direction direction, float height,
+            net.minecraft.world.level.block.state.BlockState state) {
+        var occluder = state.getFaceOcclusionShape(direction.getOpposite());
+        if (occluder == Shapes.empty()) return false;
+        if (occluder == Shapes.block()) {
+            boolean fullBlock = height == 1.0f;
+            return direction != Direction.UP || fullBlock;
+        }
+        var fluidFace = Shapes.box(0.0, 0.0, 0.0, 1.0, height, 1.0);
+        return Shapes.blockOccludes(fluidFace, occluder, direction);
     }
 
     private static Quad topQuad(int x, int y, int z, CornerHeights heights,
