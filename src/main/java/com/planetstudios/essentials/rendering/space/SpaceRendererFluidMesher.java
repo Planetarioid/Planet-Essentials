@@ -10,6 +10,9 @@ import com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainVertex;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainVertexData;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.HalfTransparentBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 
 /**
  * Builds CPU-only fluid geometry from immutable section snapshots.
@@ -229,7 +232,10 @@ public final class SpaceRendererFluidMesher {
 
         // Fabric's optional third fluid sprite is specifically the overlay behind
         // occluding transparent blocks such as glass and leaves.
-        var sideSprite = overlaySprite != null && neighborState.shouldDisplayFluidOverlay()
+        boolean overlayBlock = neighborState.getBlock() instanceof HalfTransparentBlock
+                || neighborState.getBlock() instanceof LeavesBlock;
+        boolean lava = snapshot.fluidState(x, y, z).is(FluidTags.LAVA);
+        var sideSprite = overlaySprite != null && !lava && overlayBlock
                 ? overlaySprite : flowingSprite;
         output.add(new Quad(withSpriteUv(bottomA, sideSprite), withSpriteUv(bottomB, sideSprite),
                 withSpriteUv(topB, sideSprite), withSpriteUv(topA, sideSprite),
