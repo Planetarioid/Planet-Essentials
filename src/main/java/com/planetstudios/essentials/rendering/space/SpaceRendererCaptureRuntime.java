@@ -427,7 +427,6 @@ public final class SpaceRendererCaptureRuntime {
     public static long pendingUploadBytes() { return UPLOADS.queuedBytes(); }
     public static int pendingCpuBuildCount() { return PENDING_BUILDS.size(); }
     public static long pendingCpuBuildBytes() { return PENDING_BUILDS.queuedBytes(); }
-    public static long pendingUploadBytes() { return UPLOADS.queuedBytes(); }
     public static long rejectedUploadCount() { return REJECTED_UPLOADS.get(); }
     public static long rejectedMeshBuildCount() { return REJECTED_MESH_BUILDS.get(); }
 
