@@ -1,0 +1,70 @@
+# Space Renderer architecture
+
+Space Renderer is Planet Studios' independent terrain renderer for Planet Essentials on Minecraft Java 1.21.11 and Fabric. It is an original implementation of a section-based terrain pipeline, not a Sodium fork and not yet a complete replacement for Minecraft's renderer.
+
+## Implemented foundations
+
+- Revision-safe, dimension-aware section identity and lifecycle management.
+- Immutable block-state and model snapshots with bounded memory accounting, including deduplicated fluid-sprite metadata.
+- Bounded asynchronous CPU meshing, including baked block models, biome tint, packed light, ambient occlusion, and fluids. The per-vertex lighting/AO hot path uses scalar neighbor coordinates to avoid temporary array allocation.
+- Conservative visibility traversal with safe frustum fallback.
+- GPU mesh ownership/cache, bounded upload handoff, render-thread uploads, fenced retirement, and explicit cache invalidation when Minecraft replaces its GPU device.
+- Immutable visible-frame capture, native render-group draw plans, material-aware batching, and camera-sorted translucent index buffers.
+- Native terrain shader pipelines, section-uniform uploads, and a draw executor. Captured default uniforms are rebound by pipeline contract: Space Renderer requests only the `Projection` and `Fog` blocks its shader imports, rather than blindly binding every vanilla default block.
+- Native 1.21.11 fog uniform integration and spherical/cylindrical fog evaluation in the Space Renderer terrain shaders; runtime visual parity still requires in-game verification.
+- Vanilla render-group snapshots for attachments, atlas/lightmap, default uniforms, per-layer pipelines, explicit color/depth clear options, and viewport/scissor state revalidation at submission.
+- Per-layer pipeline variants clone vanilla depth, blend, culling, write masks, polygon mode, logic ops, and polygon offset while retaining Space Renderer shader sources and vertex layout; parity diagnostics still verify the resulting state.
+- Captured-state group submission API and a live, fail-closed render-group preflight hook that captures the active vanilla pass, validates target identity plus unchanged viewport/scissor state, checks exact vanilla draw identity coverage within every group layer, revalidates atlas/lightmap texture and sampler identity, and publishes missing-resource and fixed-function mismatch diagnostics.
+- The live preflight exposes its validated pass snapshot only as a render-thread, callback-scoped borrowed reference; every new group preflight clears the previous reference before attempting capture, and readiness assessment must finish before the new snapshot is published.
+- An experimental live submission path now connects the callback-scoped snapshot, frame-matched camera, device-aware uniform ring, and guarded draw executor. It is disabled by default and requires `-Dplanetessentials.spaceRenderer.experimentalReplacement=true`; only complete submissions and indeterminate post-submit failures cancel vanilla, while safe pre-submit failures retain vanilla. This opt-in is for controlled developer testing only, not evidence of visual parity.
+- The live experimental hook uses the separately tested replacement-decision policy: skipped/pre-submission failures preserve vanilla; completed submissions cancel vanilla; indeterminate post-submission failures also cancel vanilla to avoid duplicate draws.
+
+## Remaining work before replacement
+
+1. Complete backend-state parity, including state not represented by the public RenderPass API.
+2. Runtime-verify the experimental callback-scoped submission path across all native groups, including visual parity and whole-group cancellation behavior, before enabling it by default.
+3. Connect section snapshot creation to every supported chunk rebuild/change path and verify stale-result invalidation under world transitions.
+4. Preserve all vanilla terrain semantics: fog, overlays, lightmap behavior, animated textures, model layers, fluids, resource packs, and special blocks.
+5. Validate visual parity on supported GPU drivers and with ordinary Fabric mods before enabling replacement by default.
+6. Benchmark frame-time distributions, CPU meshing, upload pressure, GPU memory, and translucent sorting against vanilla.
+7. Complete Prism internal-name migration and release/configuration cleanup.
+
+## Correctness rules
+
+- Worker threads consume immutable snapshots and produce CPU-only mesh data.
+- GPU creation, mutation, upload, and disposal remain on the render thread.
+- Every asynchronous result is checked against its current section revision before upload.
+- Unknown or incomplete visibility data must not hide terrain.
+- Replaced GPU allocations remain alive until prior commands have passed a GPU fence; resources from a replaced device are retired against their owning device rather than a new device's fence queue.
+- Translucent sorting and native layer ordering must match Minecraft's behavior.
+- A terminal submission result must be internally consistent: completed results report a positive draw count; pre-submission failures report zero; post-submission failures report an indeterminate count.
+- Vanilla remains authoritative until the full render group can be replaced without missing draws or state.
+
+## Current stage
+
+| Component | Status |
+|---|---|
+| Section manager and bounded mesh scheduler | Implemented, CI passed |
+| Block-state snapshots and baked-model mesher | Implemented, CI passed |
+| Lighting, AO, biome tint and fluid geometry | Implemented, CI passed |
+| Visibility graph and conservative fallback | Implemented, CI passed |
+| GPU cache, upload queue and fenced retirement | Implemented, CI passed |
+| Native terrain pipelines and section uniforms | Implemented, CI passed |
+| Shader-side vanilla fog integration | Implemented, CI passed; runtime visual parity pending |
+| Frame snapshots and native group draw plans | Implemented, CI passed |
+| Draw executor and captured-state group submission | Implemented, CI passed |
+| Vanilla pass snapshots and state validation | Implemented, CI passed; runtime parity pending |
+| Exact viewport/scissor capture and replay | Implemented, CI passed |
+| Startup-registered vanilla-state Space Renderer pipeline variants and fixed-function parity tests | Implemented, CI passed; runtime backend parity pending |
+| Shared render-pass owner for captured groups | Implemented, CI passed |
+| Live render-group preflight and diagnostics | Implemented, CI passed; replacement disabled |
+| Replacement decision policy and terminal-result validation | Implemented, CI passed |
+| Live Space Renderer submission and guarded whole-group vanilla takeover | Implemented behind explicit experimental JVM property; runtime parity pending |
+| Fabric third-sprite fluid overlays on exposed sides behind glass/leaves for water, following vanilla selection rules | Implemented, CI passed; runtime parity pending |
+| Flowing/still top-surface sprite selection, vanilla UV orientation, visible bottom faces, and voxel-shape culling | Implemented, CI pending; runtime parity pending |
+| Animated fluid texture timing and broader mod-specific overlay parity | Not started |
+| Full visual parity, compatibility and performance validation | Not started |
+
+## License boundary
+
+Sodium's public repository currently uses PolyForm Shield 1.0.0 rather than an unrestricted permissive license. Space Renderer therefore implements general rendering concepts independently instead of copying or repackaging Sodium source code. Review the official [Sodium repository](https://github.com/CaffeineMC/sodium) and [license](https://github.com/CaffeineMC/sodium/blob/dev/LICENSE.md) before any source reuse.
