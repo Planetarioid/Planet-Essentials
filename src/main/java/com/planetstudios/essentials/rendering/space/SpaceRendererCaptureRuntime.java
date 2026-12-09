@@ -432,6 +432,9 @@ public final class SpaceRendererCaptureRuntime {
         if (closed) return;
         closed = true;
         clearAll();
+        // clearAll retires cached meshes; close the shared vertex arena after
+        // that cleanup has been queued so its backing GPU buffer is not leaked.
+        queueGpu(GPU_CACHE::close);
         SCHEDULER.close();
         MODEL_SCHEDULER.close();
     }
