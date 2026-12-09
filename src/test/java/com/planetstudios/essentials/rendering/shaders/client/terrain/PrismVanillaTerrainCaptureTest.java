@@ -68,6 +68,33 @@ class PrismVanillaTerrainCaptureTest {
     }
 
     @Test
+    void tripwireAndUnsortedTranslucentMeshesReceiveGeometricSortCenters() {
+        for (ChunkSectionLayer layer : new ChunkSectionLayer[] {
+                ChunkSectionLayer.TRIPWIRE, ChunkSectionLayer.TRANSLUCENT }) {
+            ByteBuffer vanilla = ByteBuffer.allocate(4 * 32).order(ByteOrder.nativeOrder());
+            for (int i = 0; i < 4; i++) {
+                int base = i * 32;
+                vanilla.putFloat(base, i == 1 || i == 2 ? 2.0f : 0.0f);
+                vanilla.putFloat(base + 4, i >= 2 ? 2.0f : 0.0f);
+                vanilla.putFloat(base + 8, 4.0f);
+                vanilla.putInt(base + 12, -1);
+                vanilla.putFloat(base + 16, 0.0f);
+                vanilla.putFloat(base + 20, 0.0f);
+                vanilla.putInt(base + 24, 0);
+                vanilla.putInt(base + 28, 0);
+            }
+            var payload = PrismVanillaTerrainCapture.convert(SectionPos.of(0, 0, 0),
+                    layer, vanilla, DefaultVertexFormat.BLOCK, 4);
+            assertTrue(payload.hasQuadCenters());
+            assertEquals(1.0f, payload.quadCenterX(0));
+            assertEquals(1.0f, payload.quadCenterY(0));
+            assertEquals(4.0f, payload.quadCenterZ(0));
+            assertEquals(com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage.BEFORE_TRANSLUCENT,
+                    payload.stage());
+        }
+    }
+
+    @Test
     void rejectsUnknownFormatsAndNonQuadVertexCounts() {
         ByteBuffer bytes = ByteBuffer.allocate(128);
         assertThrows(IllegalArgumentException.class, () -> PrismVanillaTerrainCapture.convert(

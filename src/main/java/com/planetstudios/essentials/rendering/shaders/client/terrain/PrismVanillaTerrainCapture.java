@@ -57,6 +57,24 @@ public final class PrismVanillaTerrainCapture {
         return convert(sectionPos, layer, mesh.vertexBuffer(), draw.format(), draw.vertexCount(), sortState);
     }
 
+    private static float[] computeQuadCenters(ByteBuffer input, int base,
+            int stride, int positionOffset, int vertexCount) {
+        float[] centers = new float[Math.multiplyExact(vertexCount / 4, 3)];
+        for (int quad = 0; quad < vertexCount / 4; quad++) {
+            float x = 0.0f, y = 0.0f, z = 0.0f;
+            for (int corner = 0; corner < 4; corner++) {
+                int offset = base + (quad * 4 + corner) * stride + positionOffset;
+                x += input.getFloat(offset);
+                y += input.getFloat(offset + 4);
+                z += input.getFloat(offset + 8);
+            }
+            centers[quad * 3] = x * 0.25f;
+            centers[quad * 3 + 1] = y * 0.25f;
+            centers[quad * 3 + 2] = z * 0.25f;
+        }
+        return centers;
+    }
+
     /** Package-visible pure conversion entry used by tests. */
     static PrismTerrainVertexData convert(SectionPos sectionPos, ChunkSectionLayer layer,
             ByteBuffer source, VertexFormat format, int vertexCount) {
@@ -124,6 +142,12 @@ public final class PrismVanillaTerrainCapture {
                 centers[i * 3 + 2] = point.z;
             }
             builder.quadCenters(centers);
+        } else if (layer == ChunkSectionLayer.TRANSLUCENT || layer == ChunkSectionLayer.TRIPWIRE) {
+            // Tripwire has no SectionCompiler transparency SortState. Derive
+            // geometric quad centers so it still receives frame-owned sorted
+            // indices rather than forcing the whole group back to vanilla.
+            builder.quadCenters(computeQuadCenters(
+                    input, base, VANILLA_STRIDE, positionOffset, vertexCount));
         }
         return builder.build();
     }

@@ -98,6 +98,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     }
     /** Removes only meshes from revisions older than the newly-started build. */
     public int invalidateSectionBefore(SpaceRendererSectionManager.SectionKey section, long revisionExclusive) {
+        if (closed) return 0;
         RenderSystem.assertOnRenderThread(); ensureOpen();
         if (revisionExclusive <= 0) throw new IllegalArgumentException("Revision cutoff must be positive");
         return invalidateMatching(entry -> entry.getKey().section.equals(section)
@@ -106,6 +107,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
 
     /** Removes meshes owned by an unloaded section revision, preserving any later reload. */
     public int invalidateSectionAtOrBefore(SpaceRendererSectionManager.SectionKey section, long revisionInclusive) {
+        if (closed) return 0;
         RenderSystem.assertOnRenderThread(); ensureOpen();
         if (revisionInclusive < 0) throw new IllegalArgumentException("Revision cutoff cannot be negative");
         return invalidateMatching(entry -> entry.getKey().section.equals(section)
@@ -113,6 +115,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     }
 
     public int clearDimensionAtOrBefore(String dimension, long revisionInclusive) {
+        if (closed) return 0;
         RenderSystem.assertOnRenderThread(); ensureOpen();
         Objects.requireNonNull(dimension, "dimension");
         if (revisionInclusive < 0) throw new IllegalArgumentException("Revision cutoff cannot be negative");
@@ -121,6 +124,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     }
 
     public int invalidateAllAtOrBefore(long revisionInclusive) {
+        if (closed) return 0;
         RenderSystem.assertOnRenderThread(); ensureOpen();
         if (revisionInclusive < 0) throw new IllegalArgumentException("Revision cutoff cannot be negative");
         return invalidateMatching(entry -> isAtOrBeforeRevision(entry.getValue().revision, revisionInclusive));
@@ -150,6 +154,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     }
 
     public int invalidateSection(SpaceRendererSectionManager.SectionKey section) {
+        if (closed) return 0;
         RenderSystem.assertOnRenderThread(); ensureOpen(); int removed = 0;
         var iterator = entries.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -161,6 +166,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         return removed;
     }
     public int invalidateChunk(String dimension, int chunkX, int chunkZ) {
+        if (closed) return 0;
         RenderSystem.assertOnRenderThread(); ensureOpen(); int removed = 0;
         var iterator = entries.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -172,6 +178,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         return removed;
     }
     public int clearDimension(String dimension) {
+        if (closed) return 0;
         RenderSystem.assertOnRenderThread(); ensureOpen(); int removed = 0;
         var iterator = entries.entrySet().iterator();
         while (iterator.hasNext()) {

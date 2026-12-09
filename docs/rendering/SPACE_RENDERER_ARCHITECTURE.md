@@ -34,6 +34,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - Worker threads consume immutable snapshots and produce CPU-only mesh data.
 - GPU creation, mutation, upload, and disposal remain on the render thread.
 - Every asynchronous result is checked against its current section revision before upload.
+- Delayed GPU invalidations carry revision cutoffs, so cleanup queued for an older rebuild or unload cannot evict a newer mesh or a later chunk reload.
 - Unknown or incomplete visibility data must not hide terrain.
 - Replaced GPU allocations remain alive until prior commands have passed a GPU fence; resources from a replaced device are retired against their owning device rather than a new device's fence queue.
 - Translucent sorting and native layer ordering must match Minecraft's behavior.
@@ -44,8 +45,8 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 
 | Component | Status |
 |---|---|
-| Section manager, revision-safe invalidation, and bounded mesh scheduler | Implemented, CI pending |
-| Exact vanilla compiled-mesh capture and Space Renderer-owned GPU handoff | Implemented, CI pending |
+| Section manager, revision-safe invalidation, and bounded mesh scheduler | Implemented, CI passed |
+| Exact vanilla compiled-mesh capture and Space Renderer-owned GPU handoff | Implemented, CI passed |
 | Vanilla-compiled lighting, AO, biome tint and fluid geometry | Captured from vanilla mesh; runtime parity pending |
 | Visibility graph and conservative fallback | Implemented, CI passed |
 | GPU cache, upload queue and fenced retirement | Implemented, CI passed |
