@@ -55,6 +55,8 @@ public final class SpaceRendererDiagnosticsScreen extends Screen {
                 + formatBytes(SpaceRendererCaptureRuntime.gpuBytes()));
         lines.add("Upload queue: " + SpaceRendererCaptureRuntime.pendingUploadCount() + " requests | "
                 + formatBytes(SpaceRendererCaptureRuntime.pendingUploadBytes()));
+        lines.add("Deferred CPU builds: " + SpaceRendererCaptureRuntime.pendingCpuBuildCount()
+                + " requests | " + formatBytes(SpaceRendererCaptureRuntime.pendingCpuBuildBytes()));
         lines.add("Rejected mesh builds: " + SpaceRendererCaptureRuntime.rejectedMeshBuildCount()
                 + " | rejected uploads: " + SpaceRendererCaptureRuntime.rejectedUploadCount()
                 + " | failed GPU uploads: " + SpaceRendererCaptureRuntime.failedGpuUploadCount());

@@ -6,7 +6,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 
 - Revision-safe, dimension-aware section identity and lifecycle management.
 - Exact vanilla section-mesh capture before Minecraft transfers or closes the compiler buffers, preserving compiled block/fluid geometry, atlas UVs, tint, packed light, normals, and quad order.
-- Bounded asynchronous CPU handoff and GPU upload preparation for the copied terrain payloads; live rendering no longer races reconstructed model/fluid meshes against the exact vanilla geometry.
+- Bounded asynchronous CPU handoff, deferred build backlog, and GPU upload preparation for the copied terrain payloads; transient worker saturation no longer drops a completed section build, and live rendering no longer races reconstructed model/fluid meshes against the exact vanilla geometry.
 - Conservative visibility traversal with safe frustum fallback.
 - GPU mesh ownership/cache, bounded upload handoff, render-thread uploads, fenced retirement, and explicit cache invalidation when Minecraft replaces its GPU device.
 - Immutable visible-frame capture, native render-group draw plans, material-aware batching, and camera-sorted translucent index buffers.
@@ -34,6 +34,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - Worker threads consume immutable snapshots and produce CPU-only mesh data.
 - GPU creation, mutation, upload, and disposal remain on the render thread.
 - Every asynchronous result is checked against its current section revision before upload.
+- Worker saturation is absorbed by a separately bounded deferred-build queue; stale deferred payloads are removed on rebuild, unload, and world transition.
 - Delayed GPU invalidations carry revision cutoffs, so cleanup queued for an older rebuild or unload cannot evict a newer mesh or a later chunk reload.
 - Unknown or incomplete visibility data must not hide terrain.
 - Replaced GPU allocations remain alive until prior commands have passed a GPU fence; resources from a replaced device are retired against their owning device rather than a new device's fence queue.

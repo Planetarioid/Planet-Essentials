@@ -26,6 +26,8 @@ public final class SpaceRendererCaptureRuntime {
     private static final int MAX_IN_FLIGHT = 96;
     private static final int MAX_UPLOAD_ENTRIES = 8192;
     private static final long MAX_UPLOAD_BYTES = 128L * 1024 * 1024;
+    private static final int MAX_PENDING_BUILD_ENTRIES = 2048;
+    private static final long MAX_PENDING_BUILD_BYTES = 64L * 1024 * 1024;
     private static final long MAX_SORTED_INDEX_BYTES_PER_FRAME = 32L * 1024 * 1024;
     private static final int MAX_SORTED_INDEX_DRAWS_PER_FRAME = 4096;
     private static final SpaceRendererSectionManager SECTIONS = new SpaceRendererSectionManager();
@@ -33,6 +35,8 @@ public final class SpaceRendererCaptureRuntime {
             new SpaceRendererMeshBuildScheduler<>(WORKERS, MAX_IN_FLIGHT, threadFactory());
     private static final SpaceRendererGpuUploadQueue<SpaceRendererMesh> UPLOADS =
             new SpaceRendererGpuUploadQueue<>(MAX_UPLOAD_ENTRIES, MAX_UPLOAD_BYTES);
+    private static final SpaceRendererGpuUploadQueue<PendingBuild> PENDING_BUILDS =
+            new SpaceRendererGpuUploadQueue<>(MAX_PENDING_BUILD_ENTRIES, MAX_PENDING_BUILD_BYTES);
     private static final AtomicLong REJECTED_UPLOADS = new AtomicLong();
     private static final AtomicLong REJECTED_MESH_BUILDS = new AtomicLong();
     private static final AtomicLong FAILED_GPU_UPLOADS = new AtomicLong();
@@ -77,6 +81,7 @@ public final class SpaceRendererCaptureRuntime {
             return new SpaceRendererSectionManager.BuildToken(key, 1);
         }
         UPLOADS.removeSection(key);
+        PENDING_BUILDS.removeSection(key);
         SpaceRendererSectionManager.BuildToken token = SECTIONS.beginBuild(key);
         // This callback may run after a newer build has already uploaded. The
         // revision cutoff prevents delayed invalidation from deleting that mesh.
@@ -94,8 +99,15 @@ public final class SpaceRendererCaptureRuntime {
         if (!isCaptureEnabled() || token == null || data == null || layer == null || !SECTIONS.isCurrent(token)) return false;
         boolean accepted = SCHEDULER.submit(token, 0.0, () -> SpaceRendererMesh.build(
                 data, layer, SpaceRendererBlockModelMesher.BLOCK_ATLAS_MATERIAL));
-        if (!accepted) REJECTED_MESH_BUILDS.incrementAndGet();
-        return accepted;
+        if (accepted) return true;
+
+        // Worker saturation is temporary. Preserve the immutable CPU payload
+        // in a bounded deferred queue instead of losing this section forever.
+        PendingBuild pending = new PendingBuild(data, layer);
+        String buildKey = buildQueueKey(layer, data.stage());
+        if (PENDING_BUILDS.offer(token, buildKey, pending, data.estimatedCpuBytes())) return true;
+        REJECTED_MESH_BUILDS.incrementAndGet();
+        return false;
     }
 
     /** Drain on render thread; revision checks discard obsolete worker results before queueing uploads. */
@@ -145,6 +157,25 @@ public final class SpaceRendererCaptureRuntime {
             }
             queued++;
             processed++;
+        }
+        int scheduled = 0;
+        while (scheduled < MAX_IN_FLIGHT && SCHEDULER.availableCapacity() > 0) {
+            var pendingBatch = PENDING_BUILDS.pollBatch(1, MAX_PENDING_BUILD_BYTES);
+            if (pendingBatch.isEmpty()) break;
+            var request = pendingBatch.getFirst();
+            if (!SECTIONS.isCurrent(request.token())) continue;
+            PendingBuild pending = request.payload();
+            boolean accepted = SCHEDULER.submit(request.token(), 0.0, () -> SpaceRendererMesh.build(
+                    pending.data(), pending.layer(), SpaceRendererBlockModelMesher.BLOCK_ATLAS_MATERIAL));
+            if (!accepted) {
+                if (SECTIONS.isCurrent(request.token())
+                        && !PENDING_BUILDS.offer(request.token(), request.materialId(),
+                                pending, request.byteSize())) {
+                    REJECTED_MESH_BUILDS.incrementAndGet();
+                }
+                break;
+            }
+            scheduled++;
         }
         return queued;
     }
@@ -394,6 +425,9 @@ public final class SpaceRendererCaptureRuntime {
 
     public static int pendingUploadCount() { return UPLOADS.size(); }
     public static long pendingUploadBytes() { return UPLOADS.queuedBytes(); }
+    public static int pendingCpuBuildCount() { return PENDING_BUILDS.size(); }
+    public static long pendingCpuBuildBytes() { return PENDING_BUILDS.queuedBytes(); }
+    public static long pendingUploadBytes() { return UPLOADS.queuedBytes(); }
     public static long rejectedUploadCount() { return REJECTED_UPLOADS.get(); }
     public static long rejectedMeshBuildCount() { return REJECTED_MESH_BUILDS.get(); }
 
@@ -408,6 +442,7 @@ public final class SpaceRendererCaptureRuntime {
                 invalidations.add(new SectionInvalidation(key, revision));
             }
             UPLOADS.removeSection(key);
+            PENDING_BUILDS.removeSection(key);
         }
         queueGpu(() -> invalidations.forEach(invalidation ->
                 GPU_CACHE.invalidateSectionAtOrBefore(invalidation.key(), invalidation.revision())));
@@ -420,6 +455,7 @@ public final class SpaceRendererCaptureRuntime {
         long revisionCutoff = SECTIONS.maxRevision();
         SECTIONS.unloadDimension(dimension);
         UPLOADS.removeDimension(dimension);
+        PENDING_BUILDS.removeDimension(dimension);
         closeSortedIndexBuffers();
         long sequence = Math.max(1, FRAME_SEQUENCE.incrementAndGet());
         currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
@@ -431,6 +467,7 @@ public final class SpaceRendererCaptureRuntime {
         long revisionCutoff = SECTIONS.maxRevision();
         SECTIONS.clearAll();
         UPLOADS.clear();
+        PENDING_BUILDS.clear();
         if (RenderSystem.isOnRenderThread()) {
             closeSortedIndexBuffers();
             SpaceRendererRenderGroupBridge.clearWorldState();
@@ -461,6 +498,18 @@ public final class SpaceRendererCaptureRuntime {
         if (RenderSystem.isOnRenderThread()) action.run();
         else RenderSystem.queueFencedTask(action::run);
     }
+    private record PendingBuild(PrismTerrainVertexData data, ChunkSectionLayer layer) {
+        private PendingBuild {
+            Objects.requireNonNull(data, "data");
+            Objects.requireNonNull(layer, "layer");
+        }
+    }
+
+    static String buildQueueKey(ChunkSectionLayer layer, PrismFrameStage stage) {
+        return "build#" + Objects.requireNonNull(layer, "layer").name()
+                + "#" + Objects.requireNonNull(stage, "stage").name();
+    }
+
     private record SectionInvalidation(SpaceRendererSectionManager.SectionKey key, long revision) {}
 
     private static SpaceRendererSectionManager.SectionKey key(ClientLevel level, SectionPos pos) {
