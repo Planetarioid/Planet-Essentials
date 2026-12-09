@@ -70,6 +70,18 @@ class SpaceRendererGpuUploadQueueTest {
         assertEquals("kept", queue.pollBatch(1, 50).get(0).payload());
     }
 
+
+    @Test void canRequeueRequestAfterBatchWasConsumed() {
+        var queue = new SpaceRendererGpuUploadQueue<String>(1, 100);
+        var requestToken = token(0);
+        assertTrue(queue.offer(requestToken, "opaque", "mesh", 80));
+        var consumed = queue.pollBatch(1, 100).get(0);
+        assertEquals(0, queue.size());
+        assertTrue(queue.offer(consumed.token(), consumed.materialId(),
+                consumed.payload(), consumed.byteSize()));
+        assertEquals("mesh", queue.pollBatch(1, 100).get(0).payload());
+    }
+
     @Test void validatesLimitsAndRequests() {
         assertThrows(IllegalArgumentException.class, () -> new SpaceRendererGpuUploadQueue<String>(0, 10));
         var queue = new SpaceRendererGpuUploadQueue<String>(2, 10);

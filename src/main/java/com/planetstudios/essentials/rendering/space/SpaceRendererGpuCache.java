@@ -43,9 +43,23 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         Key key = new Key(token.key(), mesh.materialId(), source.stage(), mesh.layer());
         Entry existing = entries.get(key);
         if (existing != null && existing.hash.equals(source.contentHash())) return true;
+        // Retire a stale version before allocating its replacement. The region
+        // remains unavailable until its GPU fence completes, so the caller
+        // retries the upload on a later frame.
+        if (existing != null) {
+            entries.remove(key);
+            currentBytes -= existing.bytes;
+            retire(existing.mesh);
+        }
         if (storage == null) throw new IllegalStateException("GPU storage was not initialized for the active device");
         SpaceRendererGpuStorage.Upload allocation = storage.upload(source);
-        if (allocation == null) return false;
+        if (allocation == null) {
+            // A full or fragmented arena needs an LRU region to retire. Do not
+            // pretend the upload succeeded: the bounded upload queue will retry
+            // this request after the fenced release becomes reusable.
+            evictLeastRecentlyUsed();
+            return false;
+        }
         PrismTerrainGpuMesh replacement;
         try {
             replacement = PrismTerrainGpuMesh.shared(source, allocation.vertexBuffer(),
@@ -55,8 +69,6 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
             throw failure;
         }
         Entry next = new Entry(replacement, bytes, source.contentHash());
-        Entry previous = entries.remove(key);
-        if (previous != null) { currentBytes -= previous.bytes; retire(previous.mesh); }
         while (currentBytes > maxBytes - bytes) {
             Iterator<Map.Entry<Key, Entry>> iterator = entries.entrySet().iterator();
             if (!iterator.hasNext()) break;
@@ -149,6 +161,16 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         }
         ownerDevice = current;
         storage = new SpaceRendererGpuStorage(current, Math.toIntExact(maxBytes - (maxBytes % 36L)));
+    }
+
+    /** Retires one least-recently-used region so a failed allocation can retry after its fence. */
+    private void evictLeastRecentlyUsed() {
+        Iterator<Map.Entry<Key, Entry>> iterator = entries.entrySet().iterator();
+        if (!iterator.hasNext()) return;
+        Entry eldest = iterator.next().getValue();
+        iterator.remove();
+        currentBytes -= eldest.bytes;
+        retire(eldest.mesh);
     }
 
     public int size() { RenderSystem.assertOnRenderThread(); ensureOpen(); return entries.size(); }

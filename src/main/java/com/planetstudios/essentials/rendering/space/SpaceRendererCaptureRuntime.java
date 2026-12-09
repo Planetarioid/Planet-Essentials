@@ -175,8 +175,18 @@ public final class SpaceRendererCaptureRuntime {
         for (var request : drainUploadBatch(maxRequests, maxBytes)) {
             if (!SECTIONS.isCurrent(request.token())) continue;
             try {
-                if (GPU_CACHE.upload(device, request.token(), request.payload())) uploaded++;
-                else REJECTED_UPLOADS.incrementAndGet();
+                if (GPU_CACHE.upload(device, request.token(), request.payload())) {
+                    uploaded++;
+                } else if (request.payload().source().byteSize() <= GPU_CACHE.maxBytes()) {
+                    // GPU arena pressure is transient: the cache retires an LRU
+                    // mesh behind a fence and this request is retried next frame.
+                    if (!UPLOADS.offer(request.token(), request.materialId(),
+                            request.payload(), request.byteSize())) {
+                        REJECTED_UPLOADS.incrementAndGet();
+                    }
+                } else {
+                    REJECTED_UPLOADS.incrementAndGet();
+                }
             } catch (RuntimeException failure) {
                 FAILED_GPU_UPLOADS.incrementAndGet();
                 PlanetEssentials.LOGGER.warn("Space Renderer GPU upload failed for {}", request.token().key(), failure);
