@@ -44,6 +44,40 @@ class SpaceRendererRenderGroupBridgeTest {
     }
 
     @Test
+    void submissionContextRequiresMatchingCapturedStateAndLiveSnapshot() {
+        var ready = new SpaceRendererRenderGroupBridge.Preflight(
+                20, 4,
+                SpaceRendererRenderGroupBridge.FallbackReason.RUNTIME_PARITY_UNVERIFIED,
+                true);
+        assertTrue(SpaceRendererRenderGroupBridge.isSubmissionContextEligible(ready, true));
+        assertFalse(SpaceRendererRenderGroupBridge.isSubmissionContextEligible(ready, false));
+
+        var pipelineMismatch = new SpaceRendererRenderGroupBridge.Preflight(
+                20, 4,
+                SpaceRendererRenderGroupBridge.FallbackReason.RUNTIME_PARITY_UNVERIFIED,
+                true, Set.of(), Map.of(ChunkSectionLayer.SOLID, List.of("blend")), false);
+        assertFalse(SpaceRendererRenderGroupBridge.isSubmissionContextEligible(pipelineMismatch, true));
+
+        var missingResource = new SpaceRendererRenderGroupBridge.Preflight(
+                20, 4,
+                SpaceRendererRenderGroupBridge.FallbackReason.RUNTIME_PARITY_UNVERIFIED,
+                true, Set.of("uniform:Fog"), Map.of(), false);
+        assertFalse(SpaceRendererRenderGroupBridge.isSubmissionContextEligible(missingResource, true));
+
+        var wireframe = new SpaceRendererRenderGroupBridge.Preflight(
+                20, 4,
+                SpaceRendererRenderGroupBridge.FallbackReason.RUNTIME_PARITY_UNVERIFIED,
+                true, Set.of(), Map.of(), true);
+        assertFalse(SpaceRendererRenderGroupBridge.isSubmissionContextEligible(wireframe, true));
+
+        var mismatch = new SpaceRendererRenderGroupBridge.Preflight(
+                20, 4,
+                SpaceRendererRenderGroupBridge.FallbackReason.CAPTURED_STATE_MISMATCH,
+                true);
+        assertFalse(SpaceRendererRenderGroupBridge.isSubmissionContextEligible(mismatch, true));
+    }
+
+    @Test
     void invalidDrawPlanHasItsOwnFailClosedReason() {
         var result = new SpaceRendererRenderGroupBridge.Preflight(
                 17, 3,

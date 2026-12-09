@@ -224,7 +224,7 @@ public final class SpaceRendererRenderGroupBridge {
         RenderSystem.assertOnRenderThread();
         Preflight preflight = lastPreflight;
         SpaceRendererVanillaPassSnapshot snapshot = lastValidatedSnapshot;
-        if (snapshot == null || !preflight.snapshotValidated()) return null;
+        if (!isSubmissionContextEligible(preflight, snapshot != null)) return null;
         SpaceRendererCaptureRuntime.CameraPosition camera =
                 SpaceRendererCaptureRuntime.currentCameraPosition();
         if (camera.frameSequence() != preflight.frameSequence()) return null;
@@ -232,6 +232,21 @@ public final class SpaceRendererRenderGroupBridge {
         if (plan.frameSequence() != preflight.frameSequence() || !plan.isReady()) return null;
         SpaceRendererSectionUniformBuffer uniforms = SpaceRendererSectionUniformBufferRuntime.acquire();
         return new SubmissionContext(plan, snapshot, uniforms, camera.x(), camera.y(), camera.z());
+    }
+
+    /**
+     * A captured snapshot alone is not enough: every compared pipeline and
+     * resource must match, wireframe must be off, and the snapshot must belong
+     * to the current callback. Runtime parity remains unverified, so this only
+     * authorizes the explicitly experimental submission path.
+     */
+    static boolean isSubmissionContextEligible(Preflight preflight, boolean hasSnapshot) {
+        if (!hasSnapshot || preflight == null || !preflight.snapshotValidated()
+                || preflight.fallbackReason() != FallbackReason.RUNTIME_PARITY_UNVERIFIED
+                || preflight.wireframe() || !preflight.missingResources().isEmpty()) {
+            return false;
+        }
+        return preflight.pipelineDifferences().values().stream().allMatch(List::isEmpty);
     }
 
     public record SubmissionContext(SpaceRendererDrawPlan plan,
