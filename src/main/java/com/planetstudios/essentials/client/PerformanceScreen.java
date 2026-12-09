@@ -162,47 +162,109 @@ public final class PerformanceScreen extends Screen {
         graphics.drawCenteredString(font, cpuSummary, width / 2, 66, 0xFF8FAFC8);
 
         int graphX = (width - GRAPH_WIDTH) / 2;
-        int graphY = 80;
-        graphics.fill(graphX, graphY, graphX + GRAPH_WIDTH, graphY + GRAPH_HEIGHT, 0xDD0B1422);
-        graphics.fill(graphX, graphY, graphX + GRAPH_WIDTH, graphY + 2, 0xFF56C8FF);
-        for (int line = 1; line <= 3; line++) {
-            int y = graphY + line * GRAPH_HEIGHT / 4;
-            graphics.fill(graphX + 1, y, graphX + GRAPH_WIDTH - 1, y + 1, 0xFF29384C);
-        }
+        drawFpsGraph(graphics, graphX, 84, fpsSamples);
+        drawCpuGraph(graphics, graphX, 166, fpsSamples);
+        drawMemoryGraph(graphics, graphX, 236, fpsSamples);
 
-        if (fpsSamples.size() > 1) {
-            int plotWidth = GRAPH_WIDTH - 12;
-            int plotHeight = GRAPH_HEIGHT - 14;
-            int maxFps = Math.max(120, fpsSamples.stream().mapToInt(PerformanceSample::framesPerSecond).max().orElse(120));
-            int count = Math.min(fpsSamples.size(), plotWidth);
-            int start = fpsSamples.size() - count;
-            for (int i = 0; i < count; i++) {
-                int fps = fpsSamples.get(start + i).framesPerSecond();
-                int barHeight = (int) Math.round(Math.min(1.0, fps / (double) maxFps) * plotHeight);
-                int x = graphX + 6 + i;
-                graphics.fill(x, graphY + GRAPH_HEIGHT - 6 - barHeight,
-                        x + 1, graphY + GRAPH_HEIGHT - 6, fps < 60 ? 0xFFFFA45B : 0xFF65D6A3);
-            }
-        } else {
-            graphics.drawCenteredString(font, "Collecting FPS samples...", width / 2, graphY + 48, 0xFF8FAFC8);
-        }
-
-        graphics.drawCenteredString(font, "FPS HISTORY GRAPH  •  ORANGE = BELOW 60 FPS",
-                width / 2, graphY + GRAPH_HEIGHT + 8, 0xFF8FAFC8);
         graphics.drawCenteredString(font, String.format(Locale.ROOT,
-                "Average frame %.2f ms  |  Worst %.2f ms  |  FPS samples %d  |  Frame samples %d",
-                averageFrameTime, worstFrameTime, fpsSamples.size(), frameSamples.size()),
-                width / 2, graphY + GRAPH_HEIGHT + 24, 0xFFB9D4EC);
-
+                "Frame time p50 %.2f ms  |  p95 %.2f ms  |  p99 %.2f ms  |  Worst %.2f ms",
+                p50, p95, p99, worstFrameTime), width / 2, 308, 0xFFB9D4EC);
         graphics.drawCenteredString(font, "BOTTLENECK ESTIMATE: " + finding.description(),
-                width / 2, graphY + GRAPH_HEIGHT + 42, 0xFFFFC98B);
+                width / 2, 324, 0xFFFFC98B);
         graphics.drawCenteredString(font, "PRESET: " + EssentialsRuntime.config().performancePreset.toUpperCase(Locale.ROOT)
                         + "  •  Presets adjust vanilla settings and can be customized afterward.",
-                width / 2, graphY + GRAPH_HEIGHT + 58, 0xFF8FAFC8);
+                width / 2, 340, 0xFF8FAFC8);
         graphics.drawCenteredString(font, exportStatus, width / 2, height - 84, 0xFF8FAFC8);
         graphics.drawCenteredString(font,
                 "Benchmark includes mod versions, vanilla options, resource packs, heap, FPS, frame times and events.",
                 width / 2, height - 98, 0xFF8FAFC8);
+    }
+
+
+    private void drawFpsGraph(GuiGraphics graphics, int x, int y, List<PerformanceSample> samples) {
+        drawGraphFrame(graphics, x, y, GRAPH_WIDTH, 68, "FPS HISTORY", "CURRENT " 
+                + Minecraft.getInstance().getFps() + " FPS");
+        int plotHeight = 48;
+        int plotWidth = GRAPH_WIDTH - 12;
+        int count = Math.min(samples.size(), plotWidth);
+        int start = samples.size() - count;
+        for (int i = 0; i < count; i++) {
+            int fps = samples.get(start + i).framesPerSecond();
+            int barHeight = (int) Math.round(Math.min(1.0, fps / 240.0) * plotHeight);
+            int barX = x + 6 + i;
+            graphics.fill(barX, y + 61 - barHeight, barX + 1, y + 61,
+                    fps < 60 ? 0xFFFFA45B : 0xFF65D6A3);
+        }
+    }
+
+    private void drawCpuGraph(GuiGraphics graphics, int x, int y, List<PerformanceSample> samples) {
+        drawGraphFrame(graphics, x, y, GRAPH_WIDTH, 58, "CPU LOAD",
+                "MINECRAFT " + formatPercent(latestValue(samples, true), latestAvailable(samples, true))
+                        + "  |  SYSTEM " + formatPercent(latestValue(samples, false), latestAvailable(samples, false)));
+        int plotHeight = 38;
+        int count = Math.min(samples.size(), (GRAPH_WIDTH - 12) / 2);
+        int start = samples.size() - count;
+        for (int i = 0; i < count; i++) {
+            PerformanceSample sample = samples.get(start + i);
+            int barX = x + 6 + i * 2;
+            if (sample.processCpuAvailable()) {
+                int height = (int) Math.round(sample.processCpuLoad() * plotHeight);
+                graphics.fill(barX, y + 51 - height, barX + 1, y + 51, 0xFF56C8FF);
+            }
+            if (sample.systemCpuAvailable()) {
+                int height = (int) Math.round(sample.systemCpuLoad() * plotHeight);
+                graphics.fill(barX + 1, y + 51 - height, barX + 2, y + 51, 0xFFB58BFF);
+            }
+        }
+    }
+
+    private void drawMemoryGraph(GuiGraphics graphics, int x, int y, List<PerformanceSample> samples) {
+        PerformanceSample latest = samples.isEmpty() ? null : samples.getLast();
+        String detail = latest == null ? "HEAP n/a  |  SYSTEM RAM n/a"
+                : "HEAP " + formatPercent(latest.heapUsageRatio(), latest.maxHeapBytes() > 0)
+                + "  |  SYSTEM RAM " + formatPercent(latest.systemMemoryUsageRatio(), latest.systemMemoryAvailable());
+        drawGraphFrame(graphics, x, y, GRAPH_WIDTH, 58, "MEMORY USAGE", detail);
+        int plotHeight = 38;
+        int count = Math.min(samples.size(), (GRAPH_WIDTH - 12) / 2);
+        int start = samples.size() - count;
+        for (int i = 0; i < count; i++) {
+            PerformanceSample sample = samples.get(start + i);
+            int barX = x + 6 + i * 2;
+            if (sample.maxHeapBytes() > 0) {
+                int height = (int) Math.round(Math.min(1.0, sample.heapUsageRatio()) * plotHeight);
+                graphics.fill(barX, y + 51 - height, barX + 1, y + 51, 0xFF65D6A3);
+            }
+            if (sample.systemMemoryAvailable()) {
+                int height = (int) Math.round(sample.systemMemoryUsageRatio() * plotHeight);
+                graphics.fill(barX + 1, y + 51 - height, barX + 2, y + 51, 0xFFFFC36B);
+            }
+        }
+    }
+
+    private void drawGraphFrame(GuiGraphics graphics, int x, int y, int width, int height,
+                                String label, String detail) {
+        graphics.fill(x, y, x + width, y + height, 0xDD0B1422);
+        graphics.fill(x, y, x + width, y + 2, 0xFF56C8FF);
+        graphics.drawString(font, label, x + 6, y + 5, 0xFFF4FAFF, false);
+        graphics.drawString(font, detail, x + width - 6 - font.width(detail), y + 5, 0xFF8FAFC8, false);
+        int base = y + height - 6;
+        for (int line = 1; line <= 2; line++) {
+            int lineY = y + 18 + line * Math.max(1, (height - 24) / 3);
+            graphics.fill(x + 1, lineY, x + width - 1, lineY + 1, 0xFF29384C);
+        }
+        graphics.fill(x + 1, base, x + width - 1, base + 1, 0xFF29384C);
+    }
+
+    private static double latestValue(List<PerformanceSample> samples, boolean process) {
+        if (samples.isEmpty()) return -1.0;
+        PerformanceSample sample = samples.getLast();
+        return process ? sample.processCpuLoad() : sample.systemCpuLoad();
+    }
+
+    private static boolean latestAvailable(List<PerformanceSample> samples, boolean process) {
+        if (samples.isEmpty()) return false;
+        PerformanceSample sample = samples.getLast();
+        return process ? sample.processCpuAvailable() : sample.systemCpuAvailable();
     }
 
     private static String formatPercent(double load, boolean available) {

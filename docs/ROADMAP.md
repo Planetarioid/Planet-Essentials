@@ -127,7 +127,7 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [ ] GPU utilization and temperature where supported by the driver/platform
 - [x] Minecraft Java heap usage sampled with FPS and included in explicit local diagnostics exports
 - [x] System RAM usage sampled best-effort through the operating-system management bean, displayed in the analyzer, and included in local exports; unsupported platforms report unavailable rather than fabricated values
-- [ ] Optional live performance graphs for FPS, frame time, CPU/GPU, memory, and network latency
+- [~] Live FPS, process/system CPU, and JVM/system-memory history graphs implemented in the Performance Analyzer; frame-time distribution remains summarized, while GPU and network graphs await reliable telemetry sources and runtime layout validation
 - [ ] Clear unavailable-sensor states; never invent or imply unsupported sensor readings
 - [~] HUD widget visibility and positioning controls (anchor and X/Y offsets); scale, opacity, colors, formatting, and compact/graph modes remain planned
 
