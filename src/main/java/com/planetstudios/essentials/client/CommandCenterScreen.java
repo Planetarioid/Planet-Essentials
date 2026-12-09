@@ -48,6 +48,8 @@ public final class CommandCenterScreen extends Screen {
                 minecraft.setScreen(new HudEditorScreen(this))));
         actions.add(new Action("PERFORMANCE ANALYZER", "fps frame time cpu memory ping benchmark", () ->
                 minecraft.setScreen(new PerformanceScreen(this))));
+        actions.add(new Action("SPACE RENDERER DIAGNOSTICS", "terrain renderer GPU cache uploads fallback parity",
+                () -> minecraft.setScreen(new SpaceRendererDiagnosticsScreen(this))));
         actions.add(new Action("KEYBIND SEARCH", "keybind controls keyboard shortcuts", () ->
                 minecraft.setScreen(new KeybindSearchScreen(this))));
         actions.add(new Action("PRISM CONTROLS", "shader packs graphics fxaa rendering", () ->

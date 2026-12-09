@@ -84,6 +84,7 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [x] Vanilla target, atlas/lightmap, default uniform, per-layer pipeline, explicit color/depth clear options, and viewport/scissor capture, replay, and submission-time revalidation
 - [x] Live native render-group preflight hook with immutable frame/coverage checks and fail-closed vanilla fallback
 - [x] Snapshot validation at the native render-group boundary without suppressing vanilla
+- [x] Read-only in-game renderer diagnostics for visible-frame readiness, native-group preflight, GPU cache/upload pressure, and experimental submission state
 - [ ] Enable Space Renderer submission at the native render-group boundary after complete vanilla-state parity
 - [ ] Full fog, overlay, animated texture, and special-block parity
 - [ ] Runtime visual parity, mod compatibility, GPU validation, and benchmarks
