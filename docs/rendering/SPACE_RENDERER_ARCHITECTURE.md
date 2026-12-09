@@ -33,7 +33,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 
 - Worker threads consume immutable snapshots and produce CPU-only mesh data.
 - GPU creation, mutation, upload, and disposal remain on the render thread.
-- Every asynchronous result is checked against its current section revision before upload.
+- Every asynchronous result is checked against its current section revision before upload, and visible-frame cache lookup also requires an exact current revision so stale meshes cannot be used while fenced invalidation is pending.
 - Worker saturation is absorbed by a separately bounded deferred-build queue; stale deferred payloads are removed on rebuild, unload, and world transition.
 - Delayed GPU invalidations carry revision cutoffs, so cleanup queued for an older rebuild or unload cannot evict a newer mesh or a later chunk reload.
 - Unknown or incomplete visibility data must not hide terrain.

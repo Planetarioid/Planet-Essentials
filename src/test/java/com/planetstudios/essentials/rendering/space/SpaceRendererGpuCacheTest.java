@@ -32,6 +32,13 @@ class SpaceRendererGpuCacheTest {
     }
 
     @Test
+    void liveLookupRequiresAnExactCurrentSectionRevision() {
+        assertTrue(SpaceRendererGpuCache.matchesRevision(7, 7));
+        assertFalse(SpaceRendererGpuCache.matchesRevision(7, 8));
+        assertFalse(SpaceRendererGpuCache.matchesRevision(7, 0));
+    }
+
+    @Test
     void unloadInvalidationPreservesAnyLaterReloadRevision() {
         assertTrue(SpaceRendererGpuCache.isAtOrBeforeRevision(5, 5));
         assertFalse(SpaceRendererGpuCache.isAtOrBeforeRevision(6, 5));

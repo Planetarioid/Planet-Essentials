@@ -86,7 +86,23 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     public PrismTerrainGpuMesh meshFor(SpaceRendererSectionManager.SectionKey section, String material, PrismFrameStage stage) {
         return meshFor(section, material, stage, ChunkSectionLayer.SOLID);
     }
-    public PrismTerrainGpuMesh meshFor(SpaceRendererSectionManager.SectionKey section, String material, PrismFrameStage stage, ChunkSectionLayer layer) {
+    public PrismTerrainGpuMesh meshFor(SpaceRendererSectionManager.SectionKey section, String material,
+            PrismFrameStage stage, ChunkSectionLayer layer) {
+        return meshForInternal(section, material, stage, layer, 0L);
+    }
+
+    /**
+     * Revision-aware lookup used by live frame capture. An old GPU mesh is not
+     * visible to a new section build, even while its fenced invalidation waits.
+     */
+    public PrismTerrainGpuMesh meshFor(SpaceRendererSectionManager.SectionKey section, String material,
+            PrismFrameStage stage, ChunkSectionLayer layer, long requiredRevision) {
+        if (requiredRevision <= 0) return null;
+        return meshForInternal(section, material, stage, layer, requiredRevision);
+    }
+
+    private PrismTerrainGpuMesh meshForInternal(SpaceRendererSectionManager.SectionKey section,
+            String material, PrismFrameStage stage, ChunkSectionLayer layer, long requiredRevision) {
         RenderSystem.assertOnRenderThread(); ensureOpen();
         GpuDevice currentDevice = RenderSystem.getDevice();
         if (currentDevice == null) return null;
@@ -94,7 +110,14 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         Entry entry = entries.get(new Key(Objects.requireNonNull(section, "section"),
                 Objects.requireNonNull(material, "material"), Objects.requireNonNull(stage, "stage"),
                 Objects.requireNonNull(layer, "layer")));
-        return entry == null ? null : entry.mesh;
+        if (entry == null || (requiredRevision > 0 && !matchesRevision(entry.revision, requiredRevision))) {
+            return null;
+        }
+        return entry.mesh;
+    }
+
+    static boolean matchesRevision(long entryRevision, long requiredRevision) {
+        return requiredRevision > 0 && entryRevision == requiredRevision;
     }
     /** Removes only meshes from revisions older than the newly-started build. */
     public int invalidateSectionBefore(SpaceRendererSectionManager.SectionKey section, long revisionExclusive) {

@@ -274,7 +274,7 @@ public final class SpaceRendererCaptureRuntime {
         try {
             currentFrame = SpaceRendererFrameSnapshot.capture(sequence, inputs,
                     input -> GPU_CACHE.meshFor(input.section(), input.materialId(), input.stage(),
-                            layerFromLabel(input.layerId())),
+                            layerFromLabel(input.layerId()), SECTIONS.currentRevision(input.section())),
                     cameraX, cameraY, cameraZ);
         } catch (RuntimeException failure) {
             // Invalid sort metadata, an unsupported translucent section, or
