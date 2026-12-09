@@ -316,11 +316,10 @@ public final class SpaceRendererCaptureRuntime {
         }
         sortedIndexOwnerDevice = device;
         try {
-            for (var draw : sorted) {
-                SpaceRendererSortedIndexBuffer uploaded = SpaceRendererSortedIndexBuffer.upload(device, draw);
-                SORTED_INDEX_BUFFERS.add(uploaded);
-                sortedIndexBytes += uploaded.gpuBytes();
-            }
+            List<SpaceRendererSortedIndexBuffer> uploaded =
+                    SpaceRendererSortedIndexBuffer.uploadFrame(device, sorted);
+            SORTED_INDEX_BUFFERS.addAll(uploaded);
+            for (var buffer : uploaded) sortedIndexBytes += buffer.gpuBytes();
         } catch (RuntimeException | Error failure) {
             closeSortedIndexBuffers();
             PlanetEssentials.LOGGER.warn("Space Renderer sorted translucent index upload failed", failure);

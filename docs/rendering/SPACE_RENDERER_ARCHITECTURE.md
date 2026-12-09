@@ -9,7 +9,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - Bounded asynchronous CPU handoff, deferred build backlog, and GPU upload preparation for the copied terrain payloads; transient worker saturation no longer drops a completed section build, and live rendering no longer races reconstructed model/fluid meshes against the exact vanilla geometry.
 - Conservative visibility traversal with safe frustum fallback.
 - GPU mesh ownership/cache, bounded upload handoff, render-thread uploads, fenced retirement, and explicit cache invalidation when Minecraft replaces its GPU device.
-- Immutable visible-frame capture, native render-group draw plans, material-aware batching, and camera-sorted translucent index buffers.
+- Immutable visible-frame capture, native render-group draw plans, material-aware batching, and camera-sorted translucent indices packed into one frame-owned GPU buffer rather than one allocation per draw.
 - Native terrain shader pipelines, section-uniform uploads, and a draw executor. Captured default uniforms are rebound by pipeline contract: Space Renderer requests only the `Projection` and `Fog` blocks its shader imports, rather than blindly binding every vanilla default block.
 - Native 1.21.11 fog uniform integration and spherical/cylindrical fog evaluation in the Space Renderer terrain shaders; runtime visual parity still requires in-game verification.
 - Vanilla render-group snapshots for attachments, atlas/lightmap, default uniforms, per-layer pipelines, explicit color/depth clear options, and viewport/scissor state revalidation at submission.

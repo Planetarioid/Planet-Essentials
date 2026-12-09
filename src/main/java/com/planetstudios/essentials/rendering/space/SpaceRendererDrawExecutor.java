@@ -294,7 +294,8 @@ public final class SpaceRendererDrawExecutor {
                     SpaceRendererSortedIndexBuffer sorted = command.sortedIndices();
                     if (batch.translucent()) {
                         if (sorted == null || !sorted.isOpen()
-                                || sorted.draw() != draw || sorted.indexCount() != command.indexCount()) {
+                                || sorted.draw() != draw || sorted.indexCount() != command.indexCount()
+                                || !sorted.isValidRange()) {
                             throw new IllegalStateException("Translucent draw has no valid frame-owned sorted index buffer");
                         }
                         pass.setIndexBuffer(sorted.buffer(), VertexFormat.IndexType.SHORT);
@@ -310,7 +311,9 @@ public final class SpaceRendererDrawExecutor {
                         beforeFirstDraw.run();
                         beforeFirstDraw = null;
                     }
-                    pass.drawIndexed(mesh.baseVertex(), 0, command.indexCount(), 1);
+                    pass.drawIndexed(mesh.baseVertex(),
+                            batch.translucent() ? command.sortedIndices().firstIndex() : 0,
+                            command.indexCount(), 1);
                     submitted++;
                 }
             }
@@ -356,7 +359,8 @@ public final class SpaceRendererDrawExecutor {
                 SpaceRendererSortedIndexBuffer sorted = command.sortedIndices();
                 if (batch.translucent()) {
                     if (sorted == null || !sorted.isOpen()
-                            || sorted.draw() != draw || sorted.indexCount() != command.indexCount()) {
+                            || sorted.draw() != draw || sorted.indexCount() != command.indexCount()
+                            || !sorted.isValidRange()) {
                         throw new IllegalStateException(
                                 "Translucent draw has no valid frame-owned sorted index buffer");
                     }
