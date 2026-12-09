@@ -60,6 +60,8 @@ public final class CommandCenterScreen extends Screen {
                 minecraft.setScreen(new FeaturePriorityScreen(this))));
         actions.add(new Action("RESOURCE PACKS", "textures sounds animations assets", () ->
                 minecraft.setScreen(new ResourcePackSettingsScreen(this))));
+        actions.add(new Action("SCREENSHOT MANAGER", "screenshots browse search sort open folder images",
+                () -> minecraft.setScreen(new ScreenshotManagerScreen(this))));
         actions.add(new Action("SYSTEM CONTROLS", "diagnostics performance monitoring chunk scheduler", () ->
                 minecraft.setScreen(new SettingsCategoryScreen(this, "systems"))));
         actions.add(new Action("COMBAT FEATURES", "combo counter crosshair pvp", () ->
