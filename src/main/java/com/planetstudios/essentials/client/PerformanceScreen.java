@@ -156,9 +156,13 @@ public final class PerformanceScreen extends Screen {
                         + formatMemory(latest.totalSystemMemoryBytes())
                 : "   |   SYSTEM RAM unavailable on this platform");
         graphics.drawCenteredString(font, memorySummary, width / 2, 52, 0xFF8FAFC8);
+        String cpuSummary = latest == null ? "CPU: collecting samples..."
+                : "MINECRAFT CPU " + formatPercent(latest.processCpuLoad(), latest.processCpuAvailable())
+                + "   |   SYSTEM CPU " + formatPercent(latest.systemCpuLoad(), latest.systemCpuAvailable());
+        graphics.drawCenteredString(font, cpuSummary, width / 2, 66, 0xFF8FAFC8);
 
         int graphX = (width - GRAPH_WIDTH) / 2;
-        int graphY = 66;
+        int graphY = 80;
         graphics.fill(graphX, graphY, graphX + GRAPH_WIDTH, graphY + GRAPH_HEIGHT, 0xDD0B1422);
         graphics.fill(graphX, graphY, graphX + GRAPH_WIDTH, graphY + 2, 0xFF56C8FF);
         for (int line = 1; line <= 3; line++) {
@@ -199,6 +203,10 @@ public final class PerformanceScreen extends Screen {
         graphics.drawCenteredString(font,
                 "Benchmark includes mod versions, vanilla options, resource packs, heap, FPS, frame times and events.",
                 width / 2, height - 98, 0xFF8FAFC8);
+    }
+
+    private static String formatPercent(double load, boolean available) {
+        return available ? String.format(Locale.ROOT, "%.0f%%", load * 100.0) : "n/a";
     }
 
     private static String formatMemory(long bytes) {

@@ -33,8 +33,9 @@ public final class PerformanceMonitor {
         long usedHeap = runtime.totalMemory() - runtime.freeMemory();
         long maxHeap = runtime.maxMemory();
         SystemMemorySampler.Snapshot systemMemory = SystemMemorySampler.current();
+        CpuTelemetrySampler.Snapshot cpu = CpuTelemetrySampler.current();
         samples.addLast(new PerformanceSample(Instant.now(), fps, usedHeap, maxHeap,
-                systemMemory.usedBytes(), systemMemory.totalBytes()));
+                systemMemory.usedBytes(), systemMemory.totalBytes(), cpu.processLoad(), cpu.systemLoad()));
     }
 
     /** Records one frame duration without reading the system wall clock. */
