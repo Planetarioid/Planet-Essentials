@@ -14,9 +14,9 @@ import java.util.Objects;
 /**
  * Frame-scoped, triple-buffered GPU storage for Space Renderer section uniforms.
  *
- * <p>Each section receives an aligned 16-byte std140 slice. The ring rotates
- * only after the frame's draws have been submitted, keeping buffers in flight
- * away from writes for the next frame.</p>
+ * <p>Each section receives an aligned 16-byte std140 slice. One mapped upload
+ * phase fills all slices for a native render group, then closes before any draw
+ * reads the buffer. The ring rotates only after the frame's draws are submitted.</p>
  */
 public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
     public static final int DEFAULT_MAX_SECTIONS_PER_FRAME = 4096;
@@ -75,9 +75,9 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
         ensureFrameOpen();
         if (mappedView == null) throw new IllegalStateException("Space Renderer uniform upload is not mapped");
         GpuBuffer.MappedView retiring = mappedView;
+        retiring.close();
         mappedView = null;
         mappedData = null;
-        retiring.close();
     }
 
     /**

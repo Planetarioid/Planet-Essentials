@@ -49,7 +49,10 @@ public final class SpaceRendererGpuUploadQueue<T> {
     }
 
     private List<UploadRequest<T>> collectBatch(int maxRequests, long maxBytes, boolean remove) {
-        if (maxRequests <= 0 || maxBytes <= 0 || pending.isEmpty()) return List.of();
+        if (maxRequests < 0 || maxBytes < 0) {
+            throw new IllegalArgumentException("Batch limits must not be negative");
+        }
+        if (maxRequests == 0 || maxBytes == 0 || pending.isEmpty()) return List.of();
         List<UploadRequest<T>> batch = new ArrayList<>();
         long bytes = 0;
         var iterator = pending.entrySet().iterator();
