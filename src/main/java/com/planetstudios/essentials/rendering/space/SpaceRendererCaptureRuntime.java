@@ -383,6 +383,7 @@ public final class SpaceRendererCaptureRuntime {
 
     public static void clearWorld(ClientLevel level) {
         if (!isCaptureEnabled() || level == null) return;
+        SpaceRendererRenderGroupBridge.clearWorldState();
         String dimension = dimensionId(level);
         long revisionCutoff = SECTIONS.maxRevision();
         SECTIONS.unloadDimension(dimension);
@@ -398,8 +399,15 @@ public final class SpaceRendererCaptureRuntime {
         long revisionCutoff = SECTIONS.maxRevision();
         SECTIONS.clearAll();
         UPLOADS.clear();
-        if (RenderSystem.isOnRenderThread()) closeSortedIndexBuffers();
-        else queueGpu(SpaceRendererCaptureRuntime::closeSortedIndexBuffers);
+        if (RenderSystem.isOnRenderThread()) {
+            closeSortedIndexBuffers();
+            SpaceRendererRenderGroupBridge.clearWorldState();
+        } else {
+            queueGpu(() -> {
+                closeSortedIndexBuffers();
+                SpaceRendererRenderGroupBridge.clearWorldState();
+            });
+        }
         long sequence = Math.max(1, FRAME_SEQUENCE.incrementAndGet());
         currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
         currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);

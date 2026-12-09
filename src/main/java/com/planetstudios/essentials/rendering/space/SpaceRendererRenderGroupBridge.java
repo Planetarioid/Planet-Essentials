@@ -145,6 +145,17 @@ public final class SpaceRendererRenderGroupBridge {
         lastValidatedSnapshot = null;
     }
 
+    /**
+     * Clears borrowed callback state and diagnostic results when the active
+     * world changes or the client renderer shuts down.
+     */
+    public static void clearWorldState() {
+        RenderSystem.assertOnRenderThread();
+        lastValidatedSnapshot = null;
+        lastSubmissionAttempt = null;
+        lastPreflight = new Preflight(0, 0, FallbackReason.NOT_OBSERVED, false);
+    }
+
     /** Last immutable result for diagnostics; does not own GPU resources. */
     public static Preflight lastPreflight() {
         return lastPreflight;
