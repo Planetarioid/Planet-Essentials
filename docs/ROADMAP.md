@@ -125,8 +125,10 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [x] Best-effort Minecraft process CPU and total system CPU load sampled at one-second intervals, displayed separately, and included in local benchmark exports; unsupported readings remain unavailable
 - [ ] CPU temperature where supported by the operating system/hardware
 - [x] Best-effort server latency sampling from the active player-list entry, unavailable when not exposed
-- [~] Optional NVIDIA GPU utilization, temperature, and VRAM telemetry via nvidia-smi with active-renderer matching; other vendors remain unavailable pending dedicated providers
+- [x] Optional NVIDIA GPU utilization, temperature, and VRAM provider via nvidia-smi with active-renderer matching; other vendors remain unavailable pending dedicated providers
 - [x] Network latency history graph and local benchmark export, using server-provided latency when available
+- [x] Keystrokes and left/right CPS HUD widgets; click counts use a rolling one-second window and never synthesize input
+- [~] Keystrokes/CPS input capture, placement, and readability await in-game visual validation
 - [x] Minecraft Java heap usage sampled with FPS and included in explicit local diagnostics exports
 - [x] System RAM usage sampled best-effort through the operating-system management bean, displayed in the analyzer, and included in local exports; unsupported platforms report unavailable rather than fabricated values
 - [x] Live FPS, process/system CPU, JVM/system-memory, server-latency, and per-frame frame-time history graphs in the Performance Analyzer; frame-time graph uses captured frame durations and marks slower frames by pacing thresholds

@@ -37,6 +37,7 @@ public final class PerformanceScreen extends Screen {
     private double p50;
     private double p95;
     private double p99;
+    private boolean gpuRendererCaptured;
 
     public PerformanceScreen(Screen parent) {
         super(Component.literal("PERFORMANCE ANALYZER"));
@@ -145,7 +146,13 @@ public final class PerformanceScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        GpuTelemetrySampler.setRendererName(GL11.glGetString(GL11.GL_RENDERER));
+        if (!gpuRendererCaptured) {
+            String renderer = GL11.glGetString(GL11.GL_RENDERER);
+            if (renderer != null && !renderer.isBlank()) {
+                GpuTelemetrySampler.setRendererName(renderer);
+                gpuRendererCaptured = true;
+            }
+        }
         graphics.drawCenteredString(font, title, width / 2, 18, 0xFFF4FAFF);
 
         String summary = String.format(Locale.ROOT,
