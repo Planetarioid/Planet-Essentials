@@ -1,6 +1,7 @@
 package com.planetstudios.essentials.client;
 
 import com.planetstudios.essentials.EssentialsRuntime;
+import com.planetstudios.essentials.PlanetEssentials;
 import com.planetstudios.essentials.diagnostics.DiagnosticEventType;
 import com.planetstudios.essentials.diagnostics.GpuTelemetrySampler;
 import com.planetstudios.essentials.hud.HudWidgetRenderer;
@@ -57,9 +58,18 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
         // Register the experimental renderer's pipelines only when its
         // explicit JVM opt-in is active; the default client pays no pipeline
         // compilation cost for an unused terrain backend.
-        if (SpaceRendererCaptureRuntime.isCaptureEnabled()) {
-            SpaceRendererTerrainPipelines.initialize();
-            SpaceRendererVanillaPipelineCache.initialize();
+        if (SpaceRendererCaptureRuntime.isExperimentalRequested()) {
+            try {
+                SpaceRendererTerrainPipelines.initialize();
+                SpaceRendererVanillaPipelineCache.initialize();
+                SpaceRendererCaptureRuntime.markPipelinesInitialized();
+            } catch (RuntimeException | LinkageError failure) {
+                // A broken optional renderer must leave vanilla rendering in
+                // control rather than preventing the client from starting.
+                PlanetEssentials.LOGGER.error(
+                        "Space Renderer pipeline initialization failed; experimental replacement is disabled",
+                        failure);
+            }
         }
         PrismTerrainChunkLifecycleEvents.registerFabricEvents();
 

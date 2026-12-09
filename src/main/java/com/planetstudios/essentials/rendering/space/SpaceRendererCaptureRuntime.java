@@ -44,17 +44,27 @@ public final class SpaceRendererCaptureRuntime {
     private static final List<SpaceRendererSortedIndexBuffer> SORTED_INDEX_BUFFERS = new ArrayList<>();
     private static GpuDevice sortedIndexOwnerDevice;
     private static long sortedIndexBytes;
+    private static volatile boolean pipelinesInitialized;
     private static volatile boolean closed;
 
     private SpaceRendererCaptureRuntime() {}
 
-    public static boolean isCaptureEnabled() {
-        return captureAllowed(closed,
-                Boolean.getBoolean(SpaceRendererRenderGroupBridge.EXPERIMENTAL_REPLACEMENT_PROPERTY));
+    public static boolean isExperimentalRequested() {
+        return !closed && Boolean.getBoolean(
+                SpaceRendererRenderGroupBridge.EXPERIMENTAL_REPLACEMENT_PROPERTY);
     }
 
-    static boolean captureAllowed(boolean isClosed, boolean experimentalEnabled) {
-        return !isClosed && experimentalEnabled;
+    public static boolean isCaptureEnabled() {
+        return captureAllowed(closed, isExperimentalRequested(), pipelinesInitialized);
+    }
+
+    /** Called only after both native terrain pipeline registries initialize successfully. */
+    public static void markPipelinesInitialized() {
+        if (isExperimentalRequested()) pipelinesInitialized = true;
+    }
+
+    static boolean captureAllowed(boolean isClosed, boolean experimentalEnabled, boolean pipelinesReady) {
+        return !isClosed && experimentalEnabled && pipelinesReady;
     }
 
     public static SpaceRendererSectionManager.BuildToken beginRebuild(ClientLevel level, SectionPos pos) {
@@ -399,6 +409,7 @@ public final class SpaceRendererCaptureRuntime {
     public static void shutdown() {
         if (closed) return;
         closed = true;
+        pipelinesInitialized = false;
         clearAll();
         // clearAll retires cached meshes; close the shared vertex arena after
         // that cleanup has been queued so its backing GPU buffer is not leaked.

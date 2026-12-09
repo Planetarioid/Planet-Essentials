@@ -8,8 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SpaceRendererCaptureRuntimeTest {
     @Test
     void captureRequiresExplicitExperimentalOptInAndAnOpenRuntime() {
-        assertFalse(SpaceRendererCaptureRuntime.captureAllowed(false, false));
-        assertFalse(SpaceRendererCaptureRuntime.captureAllowed(true, true));
-        assertTrue(SpaceRendererCaptureRuntime.captureAllowed(false, true));
+        assertFalse(SpaceRendererCaptureRuntime.captureAllowed(false, false, false));
+        assertFalse(SpaceRendererCaptureRuntime.captureAllowed(false, true, false));
+        assertFalse(SpaceRendererCaptureRuntime.captureAllowed(true, true, true));
+        assertTrue(SpaceRendererCaptureRuntime.captureAllowed(false, true, true));
     }
 }

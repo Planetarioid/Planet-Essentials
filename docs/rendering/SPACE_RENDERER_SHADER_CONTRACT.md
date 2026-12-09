@@ -75,8 +75,10 @@ vanilla. Safe pre-submit failures retain vanilla; indeterminate failures after
 GPU submission cancel vanilla to avoid drawing terrain twice.
 
 The experimental JVM property is opt-in. With it unset, Space Renderer
-does not copy section geometry, schedule CPU preparation, upload terrain, or
-run per-group preflight. The shared section-compile callback still serves Prism
+does not register or compile terrain pipelines, copy section geometry, schedule
+CPU preparation, upload terrain, or run per-group preflight. If optional pipeline
+initialization fails even with the property set, capture remains disabled and
+vanilla continues without a client-startup failure. The shared section-compile callback still serves Prism
 when Prism shader packs are enabled, without duplicating Space Renderer work.
 Uploads are advanced only from the render-thread chunk-render preparation hook,
 with one bounded per-frame budget.

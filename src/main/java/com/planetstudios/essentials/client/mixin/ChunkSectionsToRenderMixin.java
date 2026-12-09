@@ -19,11 +19,12 @@ public abstract class ChunkSectionsToRenderMixin {
     @Inject(method = "renderGroup", at = @At("HEAD"), cancellable = true)
     private void planetEssentials$beginTerrainRenderGroup(
             ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo callback) {
+        boolean prismEnabled = ShaderPackRuntime.isEnabled();
+        if (!prismEnabled && !SpaceRendererCaptureRuntime.isCaptureEnabled()) return;
         // A borrowed snapshot is valid only inside the exact native callback
         // that captured it. Clear stale state before either renderer path runs.
         SpaceRendererRenderGroupBridge.endGroup();
-        if (!ShaderPackRuntime.isEnabled()) {
-            if (!SpaceRendererCaptureRuntime.isCaptureEnabled()) return;
+        if (!prismEnabled) {
             ChunkSectionsToRender input = (ChunkSectionsToRender) (Object) this;
             SpaceRendererRenderGroupBridge.preflight(input, group, sampler);
             if (SpaceRendererRenderGroupBridge.tryExperimentalReplacement(input, group, sampler)) {
