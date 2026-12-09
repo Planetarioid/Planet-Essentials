@@ -1,6 +1,6 @@
 package com.planetstudios.essentials.client;
 
-import net.minecraft.Util;
+import java.awt.Desktop;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -109,22 +109,29 @@ public final class ScreenshotManagerScreen extends Screen {
     private void openScreenshot(ScreenshotIndex.Entry entry) {
         try {
             if (Files.isRegularFile(entry.path())) {
-                Util.getPlatform().openFile(entry.path().toFile());
+                openLocalPath(entry.path());
                 status = "Opened " + entry.fileName() + ".";
             } else {
                 status = "That screenshot is no longer available.";
                 rebuildRows();
             }
-        } catch (RuntimeException exception) {
+        } catch (IOException | RuntimeException exception) {
             status = "Could not open screenshot: " + exception.getMessage();
         }
+    }
+
+    private static void openLocalPath(Path path) throws IOException {
+        if (!Desktop.isDesktopSupported()) {
+            throw new IOException("Desktop file opening is unavailable on this system.");
+        }
+        Desktop.getDesktop().open(path.toFile());
     }
 
     private void openFolder() {
         try {
             Path directory = screenshotsDirectory();
             Files.createDirectories(directory);
-            Util.getPlatform().openFile(directory.toFile());
+            openLocalPath(directory);
             status = "Opened the screenshots folder.";
         } catch (IOException | RuntimeException exception) {
             status = "Could not open screenshots folder: " + exception.getMessage();
