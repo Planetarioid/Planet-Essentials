@@ -81,11 +81,12 @@ public final class SpaceRendererDrawExecutor {
         snapshot.validateCurrent(RenderSystem.getDevice());
         SpaceRendererDrawPlan groupPlan = framePlan.forGroup(snapshot.group());
         validateCapturedPipelineVariants(groupPlan, snapshot);
+        validatePlanBeforeSubmission(groupPlan, sectionUniforms, cameraX, cameraY, cameraZ);
         return submitInternal(pass, groupPlan, sectionUniforms,
                 cameraX, cameraY, cameraZ,
                 snapshot.blockAtlas(), snapshot.blockAtlasSampler(),
                 snapshot.lightmap(), snapshot.lightmapSampler(),
-                snapshot.defaultUniforms(), snapshot.modelView(), snapshot, null);
+                snapshot.defaultUniforms(), snapshot.modelView(), snapshot, null, true);
     }
 
     /**
@@ -113,8 +114,11 @@ public final class SpaceRendererDrawExecutor {
                 cameraX, cameraY, cameraZ);
         try (RenderPass pass = snapshot.openPass(
                 RenderSystem.getDevice(), "Planet Essentials Space Renderer " + snapshot.group())) {
-            return submitGroup(pass, groupPlan, snapshot, sectionUniforms,
-                    cameraX, cameraY, cameraZ);
+            return submitInternal(pass, groupPlan, sectionUniforms,
+                    cameraX, cameraY, cameraZ,
+                    snapshot.blockAtlas(), snapshot.blockAtlasSampler(),
+                    snapshot.lightmap(), snapshot.lightmapSampler(),
+                    snapshot.defaultUniforms(), snapshot.modelView(), snapshot, null, true);
         }
     }
 
@@ -177,7 +181,7 @@ public final class SpaceRendererDrawExecutor {
                     snapshot.blockAtlas(), snapshot.blockAtlasSampler(),
                     snapshot.lightmap(), snapshot.lightmapSampler(),
                     snapshot.defaultUniforms(), snapshot.modelView(), snapshot,
-                    guard::beginSubmission);
+                    guard::beginSubmission, true);
         } catch (RuntimeException failure) {
             if (guard.state() == SpaceRendererSubmissionGuard.State.PREPARED) {
                 guard.failBeforeSubmission();
@@ -254,7 +258,8 @@ public final class SpaceRendererDrawExecutor {
             GpuTextureView blockAtlas, GpuSampler blockAtlasSampler,
             GpuTextureView lightmap, GpuSampler lightmapSampler) {
         return submitInternal(pass, plan, sectionUniforms, cameraX, cameraY, cameraZ,
-                blockAtlas, blockAtlasSampler, lightmap, lightmapSampler, null, null, null, null);
+                blockAtlas, blockAtlasSampler, lightmap, lightmapSampler,
+                null, null, null, null, false);
     }
 
     private static SubmissionResult submitInternal(RenderPass pass,
@@ -266,7 +271,8 @@ public final class SpaceRendererDrawExecutor {
             SpaceRendererVanillaPassSnapshot.DefaultUniformInputs capturedUniforms,
             Matrix4f capturedModelView,
             SpaceRendererVanillaPassSnapshot capturedSnapshot,
-            Runnable beforeFirstDraw) {
+            Runnable beforeFirstDraw,
+            boolean prevalidated) {
         RenderSystem.assertOnRenderThread();
         Objects.requireNonNull(pass, "pass");
         Objects.requireNonNull(plan, "plan");
@@ -278,7 +284,11 @@ public final class SpaceRendererDrawExecutor {
         if (!plan.isReady() || plan.drawCount() <= 0) {
             return new SubmissionResult(plan.frameSequence(), 0);
         }
-        validatePlanBeforeSubmission(plan, sectionUniforms, cameraX, cameraY, cameraZ);
+        if (!prevalidated) {
+            validatePlanBeforeSubmission(plan, sectionUniforms, cameraX, cameraY, cameraZ);
+        } else if (!Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)) {
+            throw new IllegalArgumentException("Camera coordinates must be finite");
+        }
 
         int submitted = 0;
         sectionUniforms.beginGroup(plan.frameSequence());
