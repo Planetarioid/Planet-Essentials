@@ -129,7 +129,8 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [x] Network latency history graph and local benchmark export, using server-provided latency when available
 - [x] Minecraft Java heap usage sampled with FPS and included in explicit local diagnostics exports
 - [x] System RAM usage sampled best-effort through the operating-system management bean, displayed in the analyzer, and included in local exports; unsupported platforms report unavailable rather than fabricated values
-- [~] Live FPS, process/system CPU, and JVM/system-memory history graphs implemented in the Performance Analyzer; frame-time distribution remains summarized, while GPU telemetry awaits a reliable provider and all graph layouts await runtime validation
+- [x] Live FPS, process/system CPU, JVM/system-memory, server-latency, and per-frame frame-time history graphs in the Performance Analyzer; frame-time graph uses captured frame durations and marks slower frames by pacing thresholds
+- [~] Performance Analyzer graph layout and readability await in-game visual validation; GPU telemetry awaits a reliable provider
 - [ ] Clear unavailable-sensor states; never invent or imply unsupported sensor readings
 - [~] HUD widget visibility, nine anchors, X/Y offsets, scale (0.5x-2.0x), opacity, and portable presets; runtime visual validation remains pending. Colors, formatting, and compact/graph modes remain planned
 

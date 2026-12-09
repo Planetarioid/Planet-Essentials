@@ -162,25 +162,97 @@ public final class PerformanceScreen extends Screen {
         graphics.drawCenteredString(font, cpuSummary, width / 2, 66, 0xFF8FAFC8);
 
         int graphX = (width - GRAPH_WIDTH) / 2;
-        drawFpsGraph(graphics, graphX, 84, fpsSamples);
-        drawCpuGraph(graphics, graphX, 166, fpsSamples);
-        drawMemoryGraph(graphics, graphX, 236, fpsSamples);
-        drawNetworkGraph(graphics, graphX, 300, fpsSamples);
+        int leftGraphX = (width - GRAPH_WIDTH) / 2;
+        int compactWidth = (GRAPH_WIDTH - 12) / 2;
+        int rightGraphX = leftGraphX + compactWidth + 12;
+        drawCompactGraph(graphics, leftGraphX, 84, compactWidth, 62, "FPS HISTORY",
+                "NOW " + Minecraft.getInstance().getFps() + " FPS", fpsSamples, "fps");
+        drawCompactGraph(graphics, rightGraphX, 84, compactWidth, 62, "CPU LOAD",
+                latest == null ? "n/a" : "GAME " + formatPercent(latest.processCpuLoad(), latest.processCpuAvailable())
+                        + " / SYSTEM " + formatPercent(latest.systemCpuLoad(), latest.systemCpuAvailable()),
+                fpsSamples, "cpu");
+        drawCompactGraph(graphics, leftGraphX, 152, compactWidth, 62, "MEMORY",
+                latest == null ? "n/a" : "HEAP " + formatPercent(latest.heapUsageRatio(), latest.maxHeapBytes() > 0)
+                        + " / RAM " + formatPercent(latest.systemMemoryUsageRatio(), latest.systemMemoryAvailable()),
+                fpsSamples, "memory");
+        drawCompactGraph(graphics, rightGraphX, 152, compactWidth, 62, "NETWORK PING",
+                latest == null || !latest.networkLatencyAvailable()
+                        ? "PING n/a" : "PING " + latest.networkLatencyMillis() + " ms",
+                fpsSamples, "ping");
+        drawCompactGraph(graphics, leftGraphX, 220, GRAPH_WIDTH, 68, "FRAME TIME HISTORY",
+                frameSamples.isEmpty() ? "WAITING FOR FRAME SAMPLES"
+                        : String.format(Locale.ROOT, "NOW %.2f ms", frameSamples.getLast().milliseconds()),
+                fpsSamples, "frame");
 
         graphics.drawCenteredString(font, String.format(Locale.ROOT,
-                "Frame time p50 %.2f ms  |  p95 %.2f ms  |  p99 %.2f ms  |  Worst %.2f ms",
-                p50, p95, p99, worstFrameTime), width / 2, 354, 0xFFB9D4EC);
+                "FRAME TIME  p50 %.2f ms  |  p95 %.2f ms  |  p99 %.2f ms  |  WORST %.2f ms",
+                p50, p95, p99, worstFrameTime), width / 2, 300, 0xFFB9D4EC);
         graphics.drawCenteredString(font, "BOTTLENECK ESTIMATE: " + finding.description(),
-                width / 2, 370, 0xFFFFC98B);
-        graphics.drawCenteredString(font, "PRESET: " + EssentialsRuntime.config().performancePreset.toUpperCase(Locale.ROOT)
-                        + "  •  Presets adjust vanilla settings and can be customized afterward.",
-                width / 2, 386, 0xFF8FAFC8);
+                width / 2, 316, 0xFFFFC98B);
+        graphics.drawCenteredString(font, "PRESET: " + EssentialsRuntime.config().performancePreset.toUpperCase(Locale.ROOT),
+                width / 2, 332, 0xFF8FAFC8);
         graphics.drawCenteredString(font, exportStatus, width / 2, height - 84, 0xFF8FAFC8);
         graphics.drawCenteredString(font,
                 "Benchmark includes mod versions, vanilla options, resource packs, heap, FPS, frame times and events.",
                 width / 2, height - 98, 0xFF8FAFC8);
     }
 
+
+    private void drawCompactGraph(GuiGraphics graphics, int x, int y, int graphWidth, int graphHeight,
+                                  String label, String detail, List<PerformanceSample> samples, String metric) {
+        drawGraphFrame(graphics, x, y, graphWidth, graphHeight, label, detail);
+        int plotTop = y + 20;
+        int plotBottom = y + graphHeight - 6;
+        int plotHeight = Math.max(1, plotBottom - plotTop);
+        int plotWidth = graphWidth - 12;
+        if ("frame".equals(metric)) {
+            int count = Math.min(frameSamples.size(), plotWidth);
+            int start = frameSamples.size() - count;
+            for (int i = 0; i < count; i++) {
+                double millis = frameSamples.get(start + i).milliseconds();
+                int barHeight = (int) Math.round(Math.min(1.0, millis / 33.333) * plotHeight);
+                int color = millis >= 33.333 ? 0xFFFF805F : millis >= 16.667 ? 0xFFFFC36B : 0xFF65D6A3;
+                int barX = x + 6 + i;
+                graphics.fill(barX, plotBottom - barHeight, barX + 1, plotBottom, color);
+            }
+            return;
+        }
+        int stride = ("cpu".equals(metric) || "memory".equals(metric)) ? 2 : 1;
+        int count = Math.min(samples.size(), plotWidth / stride);
+        int start = samples.size() - count;
+        for (int i = 0; i < count; i++) {
+            PerformanceSample sample = samples.get(start + i);
+            int barX = x + 6 + i * stride;
+            if ("fps".equals(metric)) {
+                int value = sample.framesPerSecond();
+                int barHeight = (int) Math.round(Math.min(1.0, value / 240.0) * plotHeight);
+                graphics.fill(barX, plotBottom - barHeight, barX + 1, plotBottom,
+                        value < 60 ? 0xFFFFA45B : 0xFF65D6A3);
+            } else if ("cpu".equals(metric)) {
+                if (sample.processCpuAvailable()) {
+                    int barHeight = (int) Math.round(sample.processCpuLoad() * plotHeight);
+                    graphics.fill(barX, plotBottom - barHeight, barX + 1, plotBottom, 0xFF56C8FF);
+                }
+                if (sample.systemCpuAvailable()) {
+                    int barHeight = (int) Math.round(sample.systemCpuLoad() * plotHeight);
+                    graphics.fill(barX + 1, plotBottom - barHeight, barX + 2, plotBottom, 0xFFB58BFF);
+                }
+            } else if ("memory".equals(metric)) {
+                if (sample.maxHeapBytes() > 0) {
+                    int barHeight = (int) Math.round(Math.min(1.0, sample.heapUsageRatio()) * plotHeight);
+                    graphics.fill(barX, plotBottom - barHeight, barX + 1, plotBottom, 0xFF65D6A3);
+                }
+                if (sample.systemMemoryAvailable()) {
+                    int barHeight = (int) Math.round(sample.systemMemoryUsageRatio() * plotHeight);
+                    graphics.fill(barX + 1, plotBottom - barHeight, barX + 2, plotBottom, 0xFFFFC36B);
+                }
+            } else if ("ping".equals(metric) && sample.networkLatencyAvailable()) {
+                int barHeight = (int) Math.round(Math.min(1.0, sample.networkLatencyMillis() / 250.0) * plotHeight);
+                graphics.fill(barX, plotBottom - barHeight, barX + 1, plotBottom,
+                        sample.networkLatencyMillis() >= 150 ? 0xFFFFA45B : 0xFF65D6A3);
+            }
+        }
+    }
 
     private void drawFpsGraph(GuiGraphics graphics, int x, int y, List<PerformanceSample> samples) {
         drawGraphFrame(graphics, x, y, GRAPH_WIDTH, 68, "FPS HISTORY", "CURRENT " 
