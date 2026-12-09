@@ -139,7 +139,21 @@ public final class HudEditorScreen extends Screen {
 
     private Component anchorLabel(HudWidgetDefinition definition) {
         HudWidgetPlacement placement = placement(definition);
-        return Component.literal(placement.anchor.name().replace('_', ' '));
+        String anchor = switch (placement.anchor) {
+            case TOP_LEFT -> "TL";
+            case TOP_CENTER -> "TC";
+            case TOP_RIGHT -> "TR";
+            case CENTER_LEFT -> "CL";
+            case CENTER -> "C";
+            case CENTER_RIGHT -> "CR";
+            case BOTTOM_LEFT -> "BL";
+            case BOTTOM_CENTER -> "BC";
+            case BOTTOM_RIGHT -> "BR";
+        };
+        int opacityPercent = Math.round(placement.opacity * 100.0f / 255.0f);
+        return Component.literal(anchor + "  "
+                + String.format(java.util.Locale.ROOT, "%.1fx", placement.scale)
+                + "  " + opacityPercent + "%");
     }
 
     private static String shortName(String id) {
@@ -165,9 +179,9 @@ public final class HudEditorScreen extends Screen {
         graphics.drawCenteredString(font, presetStatus, width / 2, 53, 0xFF8FAFC8);
 
         int previewWidth = Math.min(330, width - 32);
-        int previewHeight = 92;
+        int previewHeight = Math.min(92, Math.max(48, height - 180 - 108));
         int previewX = (width - previewWidth) / 2;
-        int previewY = Math.max(150, height - 145);
+        int previewY = Math.max(180, height - 180);
         graphics.fill(previewX, previewY, previewX + previewWidth, previewY + previewHeight, 0xDD111B2B);
         graphics.fill(previewX, previewY, previewX + previewWidth, previewY + 2, ACCENT);
         graphics.drawCenteredString(font, "LIVE LAYOUT PREVIEW", width / 2, previewY + 7, 0xFF8FAFC8);

@@ -19,6 +19,17 @@ class HudWidgetPlacementTest {
     }
 
     @Test
+    void resetsNonFiniteScaleToDefault() {
+        HudWidgetPlacement placement = new HudWidgetPlacement(
+                HudAnchor.TOP_LEFT, 0, 0, true);
+        placement.scale = Float.NaN;
+        placement.opacity = 300;
+        placement.validate();
+        assertEquals(1.0f, placement.scale);
+        assertEquals(255, placement.opacity);
+    }
+
+    @Test
     void preservesValidPlacement() {
         HudWidgetPlacement placement = new HudWidgetPlacement(
                 HudAnchor.BOTTOM_RIGHT, 35, -20, true);
