@@ -185,12 +185,12 @@ public final class HudEditorScreen extends Screen {
             HudWidgetLayout.Position position = HudWidgetLayout.resolve(placement.anchor,
                     innerWidth, innerHeight, widgetWidth, widgetHeight,
                     placement.offsetX, placement.offsetY);
-            graphics.pose().pushPose();
+            graphics.pose().pushMatrix();
             graphics.pose().translate(innerX + position.x(), innerY + position.y());
-            graphics.pose().scale(placement.scale, placement.scale, 1.0f);
+            graphics.pose().scale(placement.scale, placement.scale);
             int alpha = 0xFF * placement.opacity / 255;
             graphics.drawString(font, label, 0, 0, (alpha << 24) | 0x0070D7FF, true);
-            graphics.pose().popPose();
+            graphics.pose().popMatrix();
         }
 
         graphics.drawCenteredString(font, "Offsets: " + widgets.size()

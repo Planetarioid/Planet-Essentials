@@ -78,11 +78,11 @@ public final class HudWidgetRenderer {
                     width, height, placement.offsetX, placement.offsetY);
             int alpha = ((content.color() >>> 24) & 0xFF) * placement.opacity / 255;
             int color = (content.color() & 0x00FFFFFF) | (alpha << 24);
-            graphics.pose().pushPose();
+            graphics.pose().pushMatrix();
             graphics.pose().translate(position.x(), position.y());
-            graphics.pose().scale(placement.scale, placement.scale, 1.0f);
+            graphics.pose().scale(placement.scale, placement.scale);
             graphics.drawString(client.font, content.text(), 0, 0, color, true);
-            graphics.pose().popPose();
+            graphics.pose().popMatrix();
         }
     }
 
