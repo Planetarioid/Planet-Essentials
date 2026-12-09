@@ -58,15 +58,24 @@ public abstract class LevelRendererMixin {
     private void planetEssentials$indexVanillaTerrainDraws(Matrix4fc modelViewMatrix,
             double camX, double camY, double camZ,
             CallbackInfoReturnable<ChunkSectionsToRender> callback) {
-        SpaceRendererCaptureRuntime.drainCompletions();
-        GpuDevice device = RenderSystem.getDevice();
-        if (device != null) {
-            SpaceRendererCaptureRuntime.uploadPending(
-                    device, SPACE_UPLOADS_PER_FRAME, SPACE_UPLOAD_BYTES_PER_FRAME);
+        boolean spaceCaptureEnabled = SpaceRendererCaptureRuntime.isCaptureEnabled();
+        if (spaceCaptureEnabled) {
+            SpaceRendererCaptureRuntime.drainCompletions();
+            GpuDevice device = RenderSystem.getDevice();
+            if (device != null) {
+                SpaceRendererCaptureRuntime.uploadPending(
+                        device, SPACE_UPLOADS_PER_FRAME, SPACE_UPLOAD_BYTES_PER_FRAME);
+            }
         }
-        PrismTerrainVanillaDrawIndex.capture(visibleSections, callback.getReturnValue());
-        SpaceRendererCaptureRuntime.captureVisibleFrame(
-                this.level, callback.getReturnValue(), PrismTerrainVanillaDrawIndex.snapshot(), camX, camY, camZ);
+        if (spaceCaptureEnabled || ShaderPackRuntime.isEnabled()) {
+            PrismTerrainVanillaDrawIndex.capture(visibleSections, callback.getReturnValue());
+        } else {
+            PrismTerrainVanillaDrawIndex.clear();
+        }
+        if (spaceCaptureEnabled) {
+            SpaceRendererCaptureRuntime.captureVisibleFrame(
+                    this.level, callback.getReturnValue(), PrismTerrainVanillaDrawIndex.snapshot(), camX, camY, camZ);
+        }
         if (!ShaderPackRuntime.isEnabled()) return;
     }
 

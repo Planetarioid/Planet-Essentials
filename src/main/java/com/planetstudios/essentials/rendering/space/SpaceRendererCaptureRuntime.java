@@ -48,12 +48,24 @@ public final class SpaceRendererCaptureRuntime {
 
     private SpaceRendererCaptureRuntime() {}
 
-    public static boolean isCaptureEnabled() { return !closed; }
+    public static boolean isCaptureEnabled() {
+        return captureAllowed(closed,
+                Boolean.getBoolean(SpaceRendererRenderGroupBridge.EXPERIMENTAL_REPLACEMENT_PROPERTY));
+    }
+
+    static boolean captureAllowed(boolean isClosed, boolean experimentalEnabled) {
+        return !isClosed && experimentalEnabled;
+    }
 
     public static SpaceRendererSectionManager.BuildToken beginRebuild(ClientLevel level, SectionPos pos) {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(pos, "pos");
         var key = key(level, pos);
+        if (!isCaptureEnabled()) {
+            // Prism may still use the shared compile callback. Give it an inert
+            // Space token without scheduling GPU cleanup or retaining geometry.
+            return new SpaceRendererSectionManager.BuildToken(key, 1);
+        }
         UPLOADS.removeSection(key);
         SpaceRendererSectionManager.BuildToken token = SECTIONS.beginBuild(key);
         // This callback may run after a newer build has already uploaded. The
@@ -69,7 +81,7 @@ public final class SpaceRendererCaptureRuntime {
      */
     public static boolean publish(SpaceRendererSectionManager.BuildToken token,
             PrismTerrainVertexData data, ChunkSectionLayer layer) {
-        if (closed || token == null || data == null || layer == null || !SECTIONS.isCurrent(token)) return false;
+        if (!isCaptureEnabled() || token == null || data == null || layer == null || !SECTIONS.isCurrent(token)) return false;
         boolean accepted = SCHEDULER.submit(token, 0.0, () -> SpaceRendererMesh.build(
                 data, layer, SpaceRendererBlockModelMesher.BLOCK_ATLAS_MATERIAL));
         if (!accepted) REJECTED_MESH_BUILDS.incrementAndGet();
@@ -78,7 +90,7 @@ public final class SpaceRendererCaptureRuntime {
 
     /** Drain on render thread; revision checks discard obsolete worker results before queueing uploads. */
     public static int drainCompletions() {
-        if (closed) return 0;
+        if (!isCaptureEnabled()) return 0;
         var results = SCHEDULER.drainCompletions(MAX_IN_FLIGHT);
         int queued = 0;
         for (var result : results) {
@@ -102,13 +114,13 @@ public final class SpaceRendererCaptureRuntime {
     /** Render-thread consumer takes a bounded batch and performs the actual graphics upload. */
     public static List<SpaceRendererGpuUploadQueue.UploadRequest<SpaceRendererMesh>> drainUploadBatch(
             int maxRequests, long maxBytes) {
-        if (closed) return List.of();
+        if (!isCaptureEnabled()) return List.of();
         return UPLOADS.pollBatch(maxRequests, maxBytes);
     }
 
     public static int uploadPending(GpuDevice device, int maxRequests, long maxBytes) {
         RenderSystem.assertOnRenderThread();
-        if (closed) return 0;
+        if (!isCaptureEnabled()) return 0;
         int uploaded = 0;
         for (var request : drainUploadBatch(maxRequests, maxBytes)) {
             if (!SECTIONS.isCurrent(request.token())) continue;
@@ -147,7 +159,7 @@ public final class SpaceRendererCaptureRuntime {
         closeSortedIndexBuffers();
         if (sequence <= 0) throw new IllegalStateException("Space Renderer frame sequence exhausted");
         currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
-        if (closed || level == null || rendered == null || drawIndex == null) {
+        if (!isCaptureEnabled() || level == null || rendered == null || drawIndex == null) {
             currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
             return currentFrame;
         }
@@ -344,6 +356,7 @@ public final class SpaceRendererCaptureRuntime {
     public static long rejectedMeshBuildCount() { return REJECTED_MESH_BUILDS.get(); }
 
     public static void unloadChunk(ClientLevel level, int chunkX, int minSectionY, int maxSectionY, int chunkZ) {
+        if (!isCaptureEnabled()) return;
         String dimension = dimensionId(level);
         List<SectionInvalidation> invalidations = new ArrayList<>();
         for (int y = minSectionY; y < maxSectionY; y++) {
@@ -359,7 +372,7 @@ public final class SpaceRendererCaptureRuntime {
     }
 
     public static void clearWorld(ClientLevel level) {
-        if (level == null) return;
+        if (!isCaptureEnabled() || level == null) return;
         String dimension = dimensionId(level);
         long revisionCutoff = SECTIONS.maxRevision();
         SECTIONS.unloadDimension(dimension);

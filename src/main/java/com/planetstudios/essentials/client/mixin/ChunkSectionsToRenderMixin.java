@@ -22,6 +22,7 @@ public abstract class ChunkSectionsToRenderMixin {
         // that captured it. Clear stale state before either renderer path runs.
         SpaceRendererRenderGroupBridge.endGroup();
         if (!ShaderPackRuntime.isEnabled()) {
+            if (!SpaceRendererCaptureRuntime.isCaptureEnabled()) return;
             ChunkSectionsToRender input = (ChunkSectionsToRender) (Object) this;
             SpaceRendererRenderGroupBridge.preflight(input, group, sampler);
             if (SpaceRendererRenderGroupBridge.tryExperimentalReplacement(input, group, sampler)) {

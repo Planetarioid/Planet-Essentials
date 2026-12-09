@@ -28,18 +28,21 @@ public final class PrismVanillaTerrainCapture {
 
     static void capture(PrismVanillaSectionRebuildEvents.RebuildContext context,
                         SectionCompiler.Results results) {
-        if (results.renderedLayers == null || results.renderedLayers.isEmpty()) return;
+        boolean prismCaptureEnabled = ShaderPackRuntime.isEnabled();
+        boolean spaceCaptureEnabled = SpaceRendererCaptureRuntime.isCaptureEnabled();
+        if ((!prismCaptureEnabled && !spaceCaptureEnabled)
+                || results.renderedLayers == null || results.renderedLayers.isEmpty()) return;
         for (Map.Entry<?, ?> entry : ((Map<?, ?>) results.renderedLayers).entrySet()) {
             if (!(entry.getKey() instanceof ChunkSectionLayer layer)
                     || !(entry.getValue() instanceof MeshData mesh)) continue;
             try {
                 PrismTerrainVertexData data = convert(context.sectionPos(), layer, mesh,
                         layer == ChunkSectionLayer.TRANSLUCENT ? results.transparencyState : null);
-                if (data != null && ShaderPackRuntime.isEnabled() && !context.publish(data)) {
+                if (data != null && prismCaptureEnabled && !context.publish(data)) {
                     PlanetEssentials.LOGGER.debug("Discarded stale Prism terrain capture for section {}",
                             context.sectionPos());
                 }
-                if (data != null && !context.publishSpace(data, layer)) {
+                if (data != null && spaceCaptureEnabled && !context.publishSpace(data, layer)) {
                     PlanetEssentials.LOGGER.debug("Space Renderer deferred CPU mesh capture for section {}",
                             context.sectionPos());
                 }
