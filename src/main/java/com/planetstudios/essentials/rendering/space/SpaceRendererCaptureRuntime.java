@@ -26,15 +26,10 @@ public final class SpaceRendererCaptureRuntime {
     private static final int MAX_IN_FLIGHT = 96;
     private static final int MAX_UPLOAD_ENTRIES = 8192;
     private static final long MAX_UPLOAD_BYTES = 128L * 1024 * 1024;
-    private static final long MAX_SNAPSHOT_BYTES = 32L * 1024 * 1024;
     private static final long MAX_SORTED_INDEX_BYTES_PER_FRAME = 32L * 1024 * 1024;
     private static final int MAX_SORTED_INDEX_DRAWS_PER_FRAME = 4096;
     private static final SpaceRendererSectionManager SECTIONS = new SpaceRendererSectionManager();
-    private static final SpaceRendererSectionSnapshotCache SNAPSHOTS =
-            new SpaceRendererSectionSnapshotCache(MAX_SNAPSHOT_BYTES);
     private static final SpaceRendererMeshBuildScheduler<SpaceRendererMesh> SCHEDULER =
-            new SpaceRendererMeshBuildScheduler<>(WORKERS, MAX_IN_FLIGHT, threadFactory());
-    private static final SpaceRendererMeshBuildScheduler<java.util.Optional<List<SpaceRendererMesh>>> MODEL_SCHEDULER =
             new SpaceRendererMeshBuildScheduler<>(WORKERS, MAX_IN_FLIGHT, threadFactory());
     private static final SpaceRendererGpuUploadQueue<SpaceRendererMesh> UPLOADS =
             new SpaceRendererGpuUploadQueue<>(MAX_UPLOAD_ENTRIES, MAX_UPLOAD_BYTES);
@@ -59,72 +54,29 @@ public final class SpaceRendererCaptureRuntime {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(pos, "pos");
         var key = key(level, pos);
-        SNAPSHOTS.remove(key);
         UPLOADS.removeSection(key);
         queueGpu(() -> GPU_CACHE.invalidateSection(key));
         return SECTIONS.beginBuild(key);
     }
 
-    /** Publishes a copied block-state snapshot only while its section revision remains current. */
-    public static boolean publishSnapshot(SpaceRendererSectionManager.BuildToken token,
-            SpaceRendererSectionSnapshot snapshot) {
-        if (closed || token == null || snapshot == null || !SECTIONS.isCurrent(token)) return false;
-        if (!token.key().equals(snapshot.key())) {
-            throw new IllegalArgumentException("Section snapshot does not match its build token");
-        }
-        if (!SNAPSHOTS.put(snapshot)) return false;
-        if (!MODEL_SCHEDULER.submit(token, 0.0, () -> buildSectionMeshes(snapshot))) {
-            REJECTED_MESH_BUILDS.incrementAndGet();
-        }
-        return true;
-    }
-
-    private static java.util.Optional<List<SpaceRendererMesh>> buildSectionMeshes(
-            SpaceRendererSectionSnapshot snapshot) {
-        List<SpaceRendererBlockModelMesher.LayeredPayload> batches = new ArrayList<>(
-                SpaceRendererBlockModelMesher.build(snapshot).orElse(List.of()));
-        SpaceRendererFluidMesher.buildTerrainPayload(snapshot).ifPresent(batches::add);
-        if (batches.isEmpty()) return java.util.Optional.empty();
-
-        Map<ChunkSectionLayer, List<PrismTerrainVertexData>> byLayer = new java.util.EnumMap<>(ChunkSectionLayer.class);
-        for (var batch : batches) {
-            byLayer.computeIfAbsent(batch.layer(), ignored -> new ArrayList<>()).add(batch.data());
-        }
-        List<SpaceRendererMesh> meshes = new ArrayList<>(byLayer.size());
-        for (var entry : byLayer.entrySet()) {
-            List<PrismTerrainVertexData> payloads = entry.getValue();
-            PrismTerrainVertexData data;
-            if (payloads.size() == 1) {
-                data = payloads.getFirst();
-            } else {
-                PrismTerrainVertexData first = payloads.getFirst();
-                var builder = PrismTerrainVertexData.builder(first.sectionX(), first.sectionY(), first.sectionZ(),
-                        first.materialId(), first.stage());
-                for (PrismTerrainVertexData payload : payloads) builder.append(payload);
-                data = builder.build();
-            }
-            meshes.add(SpaceRendererMesh.build(data, entry.getKey()));
-        }
-        return java.util.Optional.of(List.copyOf(meshes));
-    }
-
-    public static SpaceRendererSectionSnapshot sectionSnapshot(SpaceRendererSectionManager.SectionKey key) {
-        return SNAPSHOTS.get(key);
-    }
-
-    public static int sectionSnapshotCount() { return SNAPSHOTS.size(); }
-    public static long sectionSnapshotBytes() { return SNAPSHOTS.currentBytes(); }
-
-    public static boolean publish(SpaceRendererSectionManager.BuildToken token, PrismTerrainVertexData data) {
-        if (closed || token == null || data == null || !SECTIONS.isCurrent(token)) return false;
-        return SCHEDULER.submit(token, 0.0, () -> SpaceRendererMesh.build(data));
+    /**
+     * Copies the exact vertex payload from Minecraft's completed section mesh
+     * into Space Renderer-owned CPU/GPU storage. The material alias matches the
+     * vanilla draw index while the source payload retains its original data.
+     */
+    public static boolean publish(SpaceRendererSectionManager.BuildToken token,
+            PrismTerrainVertexData data, ChunkSectionLayer layer) {
+        if (closed || token == null || data == null || layer == null || !SECTIONS.isCurrent(token)) return false;
+        boolean accepted = SCHEDULER.submit(token, 0.0, () -> SpaceRendererMesh.build(
+                data, layer, SpaceRendererBlockModelMesher.BLOCK_ATLAS_MATERIAL));
+        if (!accepted) REJECTED_MESH_BUILDS.incrementAndGet();
+        return accepted;
     }
 
     /** Drain on render thread; revision checks discard obsolete worker results before queueing uploads. */
     public static int drainCompletions() {
         if (closed) return 0;
         var results = SCHEDULER.drainCompletions(MAX_IN_FLIGHT);
-        var modelResults = MODEL_SCHEDULER.drainCompletions(MAX_IN_FLIGHT);
         int queued = 0;
         for (var result : results) {
             if (!result.succeeded()) {
@@ -139,23 +91,6 @@ public final class SpaceRendererCaptureRuntime {
                 queued++;
             } else {
                 REJECTED_UPLOADS.incrementAndGet();
-            }
-        }
-        for (var result : modelResults) {
-            if (!result.succeeded()) {
-                PlanetEssentials.LOGGER.warn("Space Renderer baked-model meshing failed for {}",
-                        result.token().key(), result.failure());
-                continue;
-            }
-            if (!SECTIONS.isCurrent(result.token()) || result.value().isEmpty()) continue;
-            for (SpaceRendererMesh mesh : result.value().orElseThrow()) {
-                String queueMaterialKey = mesh.materialId() + "#" + mesh.layer().name()
-                        + "#" + mesh.source().stage().name();
-                if (UPLOADS.offer(result.token(), queueMaterialKey, mesh, mesh.source().estimatedCpuBytes())) {
-                    queued++;
-                } else {
-                    REJECTED_UPLOADS.incrementAndGet();
-                }
             }
         }
         return queued;
@@ -397,7 +332,6 @@ public final class SpaceRendererCaptureRuntime {
         for (int y = minSectionY; y < maxSectionY; y++) {
             var key = new SpaceRendererSectionManager.SectionKey(dimension, chunkX, y, chunkZ);
             SECTIONS.unload(key);
-            SNAPSHOTS.remove(key);
             UPLOADS.removeSection(key);
         }
         queueGpu(() -> GPU_CACHE.invalidateChunk(dimension, chunkX, chunkZ));
@@ -407,7 +341,6 @@ public final class SpaceRendererCaptureRuntime {
         if (level == null) return;
         String dimension = dimensionId(level);
         SECTIONS.unloadDimension(dimension);
-        SNAPSHOTS.removeDimension(dimension);
         UPLOADS.removeDimension(dimension);
         closeSortedIndexBuffers();
         long sequence = Math.max(1, FRAME_SEQUENCE.incrementAndGet());
@@ -418,7 +351,6 @@ public final class SpaceRendererCaptureRuntime {
 
     public static void clearAll() {
         SECTIONS.clearAll();
-        SNAPSHOTS.clear();
         UPLOADS.clear();
         if (RenderSystem.isOnRenderThread()) closeSortedIndexBuffers();
         else queueGpu(SpaceRendererCaptureRuntime::closeSortedIndexBuffers);
@@ -436,7 +368,6 @@ public final class SpaceRendererCaptureRuntime {
         // that cleanup has been queued so its backing GPU buffer is not leaked.
         queueGpu(GPU_CACHE::close);
         SCHEDULER.close();
-        MODEL_SCHEDULER.close();
     }
 
     private static void queueGpu(Runnable action) {

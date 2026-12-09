@@ -39,7 +39,7 @@ public final class PrismVanillaTerrainCapture {
                     PlanetEssentials.LOGGER.debug("Discarded stale Prism terrain capture for section {}",
                             context.sectionPos());
                 }
-                if (data != null && !context.publishSpace(data)) {
+                if (data != null && !context.publishSpace(data, layer)) {
                     PlanetEssentials.LOGGER.debug("Space Renderer deferred CPU mesh capture for section {}",
                             context.sectionPos());
                 }

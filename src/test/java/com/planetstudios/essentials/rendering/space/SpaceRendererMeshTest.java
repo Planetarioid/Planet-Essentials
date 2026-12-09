@@ -16,4 +16,15 @@ class SpaceRendererMeshTest {
  @Test void rejectsNonFiniteVertexPositionsAtPayloadBoundary(){
   assertThrows(IllegalArgumentException.class,()->new PrismTerrainVertex(Float.NaN,0,0,0,0,-1,0,0,0));
  }
+ @Test void preservesSourceButUsesVanillaDrawLookupAlias(){
+  var data=PrismTerrainVertexData.builder(0,0,0,"planet_essentials:terrain/vanilla/translucent",PrismFrameStage.BEFORE_TRANSLUCENT)
+   .addQuad(new PrismTerrainVertex(0,0,0,0,0,-1,0,0,0),new PrismTerrainVertex(1,0,0,1,0,-1,0,0,0),
+    new PrismTerrainVertex(1,1,0,1,1,-1,0,0,0),new PrismTerrainVertex(0,1,0,0,1,-1,0,0,0)).build();
+  var mesh=SpaceRendererMesh.build(data,net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT,
+   SpaceRendererBlockModelMesher.BLOCK_ATLAS_MATERIAL);
+  assertSame(data,mesh.source());
+  assertEquals(net.minecraft.client.renderer.chunk.ChunkSectionLayer.TRANSLUCENT,mesh.layer());
+  assertEquals(SpaceRendererBlockModelMesher.BLOCK_ATLAS_MATERIAL,mesh.materialId());
+  assertEquals("planet_essentials:terrain/vanilla/translucent",mesh.source().materialId());
+ }
 }
