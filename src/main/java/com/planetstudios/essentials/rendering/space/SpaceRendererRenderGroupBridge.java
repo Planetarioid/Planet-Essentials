@@ -134,6 +134,17 @@ public final class SpaceRendererRenderGroupBridge {
         return result;
     }
 
+    /**
+     * Ends the live native render-group callback and releases its borrowed pass
+     * snapshot. Diagnostic preflight/submission results remain available, but
+     * no later callback may reuse this group's GPU state.
+     *
+     * <p>Called only by the render-thread mixin at callback entry/exit.</p>
+     */
+    public static void endGroup() {
+        lastValidatedSnapshot = null;
+    }
+
     /** Last immutable result for diagnostics; does not own GPU resources. */
     public static Preflight lastPreflight() {
         return lastPreflight;

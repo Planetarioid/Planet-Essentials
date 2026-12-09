@@ -18,10 +18,14 @@ public abstract class ChunkSectionsToRenderMixin {
     @Inject(method = "renderGroup", at = @At("HEAD"), cancellable = true)
     private void planetEssentials$beginTerrainRenderGroup(
             ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo callback) {
+        // A borrowed snapshot is valid only inside the exact native callback
+        // that captured it. Clear stale state before either renderer path runs.
+        SpaceRendererRenderGroupBridge.endGroup();
         if (!ShaderPackRuntime.isEnabled()) {
             ChunkSectionsToRender input = (ChunkSectionsToRender) (Object) this;
             SpaceRendererRenderGroupBridge.preflight(input, group, sampler);
             if (SpaceRendererRenderGroupBridge.tryExperimentalReplacement(input, group, sampler)) {
+                SpaceRendererRenderGroupBridge.endGroup();
                 callback.cancel();
             }
             return;
@@ -37,5 +41,6 @@ public abstract class ChunkSectionsToRenderMixin {
     private void planetEssentials$endTerrainRenderGroup(
             ChunkSectionLayerGroup group, GpuSampler sampler, CallbackInfo callback) {
         PrismTerrainRenderGroupBoundary.end();
+        SpaceRendererRenderGroupBridge.endGroup();
     }
 }
