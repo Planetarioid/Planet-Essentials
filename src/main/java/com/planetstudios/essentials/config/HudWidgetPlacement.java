@@ -8,6 +8,8 @@ public final class HudWidgetPlacement {
     public int offsetX;
     public int offsetY;
     public boolean enabled = true;
+    public float scale = 1.0f;
+    public int opacity = 255;
 
     public HudWidgetPlacement() {}
 
@@ -23,5 +25,8 @@ public final class HudWidgetPlacement {
         if (anchor == null) anchor = HudAnchor.TOP_LEFT;
         offsetX = Math.max(-2000, Math.min(2000, offsetX));
         offsetY = Math.max(-2000, Math.min(2000, offsetY));
+        if (!Float.isFinite(scale)) scale = 1.0f;
+        scale = Math.max(0.5f, Math.min(2.0f, scale));
+        opacity = Math.max(0, Math.min(255, opacity));
     }
 }

@@ -71,13 +71,18 @@ public final class HudWidgetRenderer {
             Content content = provider.apply(client);
             if (content == null) continue;
 
-            int width = client.font.width(content.text());
-            int height = client.font.lineHeight;
+            int width = Math.round(client.font.width(content.text()) * placement.scale);
+            int height = Math.round(client.font.lineHeight * placement.scale);
             HudWidgetLayout.Position position = HudWidgetLayout.resolve(
                     placement.anchor, screenWidth, screenHeight,
                     width, height, placement.offsetX, placement.offsetY);
-            graphics.drawString(client.font, content.text(), position.x(), position.y(),
-                    content.color(), true);
+            int alpha = ((content.color() >>> 24) & 0xFF) * placement.opacity / 255;
+            int color = (content.color() & 0x00FFFFFF) | (alpha << 24);
+            graphics.pose().pushPose();
+            graphics.pose().translate(position.x(), position.y());
+            graphics.pose().scale(placement.scale, placement.scale, 1.0f);
+            graphics.drawString(client.font, content.text(), 0, 0, color, true);
+            graphics.pose().popPose();
         }
     }
 

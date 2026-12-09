@@ -30,31 +30,35 @@ public final class HudEditorScreen extends Screen {
     protected void init() {
         widgets = HudWidgetRegistry.snapshot();
         int rowY = 72;
-        int left = Math.max(8, (width - 366) / 2);
+        int left = Math.max(8, (width - 440) / 2);
         for (HudWidgetDefinition definition : widgets) {
             final String id = definition.id();
             addRenderableWidget(Button.builder(toggleLabel(definition), button -> {
                 HudWidgetPlacement placement = placement(definition);
                 placement.enabled = !placement.enabled;
                 saveAndRefresh();
-            }).bounds(left, rowY, 104, 20).build());
+            }).bounds(left, rowY, 90, 20).build());
 
             addRenderableWidget(Button.builder(anchorLabel(definition), button -> {
                 HudWidgetPlacement placement = placement(definition);
                 HudAnchor[] anchors = HudAnchor.values();
                 placement.anchor = anchors[(placement.anchor.ordinal() + 1) % anchors.length];
                 saveAndRefresh();
-            }).bounds(left + 108, rowY, 104, 20).build());
+            }).bounds(left + 94, rowY, 90, 20).build());
 
-            addRenderableWidget(adjustButton("X-", left + 216, rowY, () -> adjust(id, -5, 0)));
-            addRenderableWidget(adjustButton("X+", left + 243, rowY, () -> adjust(id, 5, 0)));
-            addRenderableWidget(adjustButton("Y-", left + 270, rowY, () -> adjust(id, 0, -5)));
-            addRenderableWidget(adjustButton("Y+", left + 297, rowY, () -> adjust(id, 0, 5)));
+            addRenderableWidget(adjustButton("X-", left + 188, rowY, () -> adjust(id, -5, 0)));
+            addRenderableWidget(adjustButton("X+", left + 214, rowY, () -> adjust(id, 5, 0)));
+            addRenderableWidget(adjustButton("Y-", left + 240, rowY, () -> adjust(id, 0, -5)));
+            addRenderableWidget(adjustButton("Y+", left + 266, rowY, () -> adjust(id, 0, 5)));
+            addRenderableWidget(adjustButton("SC-", left + 292, rowY, () -> adjustScale(id, -0.1f)));
+            addRenderableWidget(adjustButton("SC+", left + 318, rowY, () -> adjustScale(id, 0.1f)));
+            addRenderableWidget(adjustButton("OP-", left + 344, rowY, () -> adjustOpacity(id, -16)));
+            addRenderableWidget(adjustButton("OP+", left + 370, rowY, () -> adjustOpacity(id, 16)));
             addRenderableWidget(Button.builder(Component.literal("RESET"), button -> {
                 EssentialsRuntime.config().hudWidgetPlacements.remove(id);
                 EssentialsRuntime.save();
                 refreshEditor();
-            }).bounds(left + 324, rowY, 42, 20).build());
+            }).bounds(left + 396, rowY, 44, 20).build());
             rowY += 27;
         }
 
@@ -102,6 +106,24 @@ public final class HudEditorScreen extends Screen {
         saveAndRefresh();
     }
 
+    private void adjustScale(String id, float delta) {
+        HudWidgetPlacement placement = placementForId(id);
+        placement.scale = Math.max(0.5f, Math.min(2.0f, placement.scale + delta));
+        saveAndRefresh();
+    }
+
+    private void adjustOpacity(String id, int delta) {
+        HudWidgetPlacement placement = placementForId(id);
+        placement.opacity = Math.max(0, Math.min(255, placement.opacity + delta));
+        saveAndRefresh();
+    }
+
+    private HudWidgetPlacement placementForId(String id) {
+        HudWidgetDefinition definition = HudWidgetRegistry.find(id).orElse(null);
+        if (definition == null) throw new IllegalArgumentException("Unknown HUD widget: " + id);
+        return placement(definition);
+    }
+
     private HudWidgetPlacement placement(HudWidgetDefinition definition) {
         return EssentialsRuntime.config().hudWidgetPlacements.computeIfAbsent(definition.id(),
                 id -> new HudWidgetPlacement(definition.defaultAnchor(),
@@ -138,7 +160,7 @@ public final class HudEditorScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 24, 0xFFF4FAFF);
-        graphics.drawCenteredString(font, "Toggle widgets, cycle anchors, and move them in 5-pixel steps.",
+        graphics.drawCenteredString(font, "Toggle, position, scale (0.5x-2.0x), and fade each widget.",
                 width / 2, 39, 0xFF8FAFC8);
         graphics.drawCenteredString(font, presetStatus, width / 2, 53, 0xFF8FAFC8);
 
@@ -158,12 +180,17 @@ public final class HudEditorScreen extends Screen {
             HudWidgetPlacement placement = placement(definition);
             if (!placement.enabled) continue;
             String label = shortName(definition.id());
-            int widgetWidth = font.width(label);
+            int widgetWidth = Math.round(font.width(label) * placement.scale);
+            int widgetHeight = Math.round(font.lineHeight * placement.scale);
             HudWidgetLayout.Position position = HudWidgetLayout.resolve(placement.anchor,
-                    innerWidth, innerHeight, widgetWidth, font.lineHeight,
+                    innerWidth, innerHeight, widgetWidth, widgetHeight,
                     placement.offsetX, placement.offsetY);
-            graphics.drawString(font, label, innerX + position.x(), innerY + position.y(),
-                    0xFF70D7FF, true);
+            graphics.pose().pushPose();
+            graphics.pose().translate(innerX + position.x(), innerY + position.y());
+            graphics.pose().scale(placement.scale, placement.scale, 1.0f);
+            int alpha = 0xFF * placement.opacity / 255;
+            graphics.drawString(font, label, 0, 0, (alpha << 24) | 0x0070D7FF, true);
+            graphics.pose().popPose();
         }
 
         graphics.drawCenteredString(font, "Offsets: " + widgets.size()

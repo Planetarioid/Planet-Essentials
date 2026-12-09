@@ -16,6 +16,18 @@ class HudPresetCodecTest {
         assertEquals(HudAnchor.BOTTOM_LEFT, decoded.get("planet_essentials:keystrokes").anchor);
         assertEquals(12, decoded.get("planet_essentials:keystrokes").offsetX);
         assertEquals(-24, decoded.get("planet_essentials:keystrokes").offsetY);
+        original.get("planet_essentials:keystrokes").scale = 1.4f;
+        original.get("planet_essentials:keystrokes").opacity = 180;
+        decoded = HudPresetCodec.decode(HudPresetCodec.encode(original));
+        assertEquals(1.4f, decoded.get("planet_essentials:keystrokes").scale, 0.0001f);
+        assertEquals(180, decoded.get("planet_essentials:keystrokes").opacity);
+    }
+
+    @Test void readsVersionOnePresetsWithDefaultScaleAndOpacity() {
+        String legacy = "{\"format\":\"space-client-hud\",\"version\":1,\"placements\":{\"planet_essentials:fps\":{\"anchor\":\"TOP_LEFT\",\"offsetX\":2,\"offsetY\":3,\"enabled\":true}}}";
+        var decoded = HudPresetCodec.decode(legacy);
+        assertEquals(1.0f, decoded.get("planet_essentials:fps").scale);
+        assertEquals(255, decoded.get("planet_essentials:fps").opacity);
     }
 
     @Test void rejectsUnrecognizedPresetFormat() {

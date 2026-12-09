@@ -21,7 +21,7 @@ public final class HudPresetCodec {
         if (placements == null) throw new NullPointerException("placements");
         JsonObject root = new JsonObject();
         root.addProperty("format", "space-client-hud");
-        root.addProperty("version", 1);
+        root.addProperty("version", 2);
         root.add("placements", GSON.toJsonTree(placements));
         return GSON.toJson(root);
     }
@@ -31,7 +31,7 @@ public final class HudPresetCodec {
         try {
             JsonObject root = JsonParser.parseString(source).getAsJsonObject();
             if (!root.has("format") || !"space-client-hud".equals(root.get("format").getAsString())
-                    || !root.has("version") || root.get("version").getAsInt() != 1
+                    || !root.has("version") || (root.get("version").getAsInt() != 1 && root.get("version").getAsInt() != 2)
                     || !root.has("placements") || !root.get("placements").isJsonObject()) {
                 throw new IllegalArgumentException("This is not a supported Space Client HUD preset");
             }
