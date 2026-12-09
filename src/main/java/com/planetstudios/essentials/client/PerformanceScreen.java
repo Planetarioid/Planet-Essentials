@@ -148,6 +148,15 @@ public final class PerformanceScreen extends Screen {
                 Minecraft.getInstance().getFps(), averageFps, p50, p95, p99);
         graphics.drawCenteredString(font, summary, width / 2, 38, 0xFFB9D4EC);
 
+        PerformanceSample latest = fpsSamples.isEmpty() ? null : fpsSamples.getLast();
+        String memorySummary = latest == null ? "Memory: collecting samples..."
+                : "JVM HEAP " + formatMemory(latest.usedHeapBytes()) + " / " + formatMemory(latest.maxHeapBytes())
+                + (latest.systemMemoryAvailable()
+                ? "   |   SYSTEM RAM " + formatMemory(latest.usedSystemMemoryBytes()) + " / "
+                        + formatMemory(latest.totalSystemMemoryBytes())
+                : "   |   SYSTEM RAM unavailable on this platform");
+        graphics.drawCenteredString(font, memorySummary, width / 2, 52, 0xFF8FAFC8);
+
         int graphX = (width - GRAPH_WIDTH) / 2;
         int graphY = 66;
         graphics.fill(graphX, graphY, graphX + GRAPH_WIDTH, graphY + GRAPH_HEIGHT, 0xDD0B1422);
@@ -190,6 +199,12 @@ public final class PerformanceScreen extends Screen {
         graphics.drawCenteredString(font,
                 "Benchmark includes mod versions, vanilla options, resource packs, heap, FPS, frame times and events.",
                 width / 2, height - 98, 0xFF8FAFC8);
+    }
+
+    private static String formatMemory(long bytes) {
+        if (bytes < 0L) return "n/a";
+        double gib = bytes / (1024.0 * 1024.0 * 1024.0);
+        return String.format(Locale.ROOT, "%.1f GiB", gib);
     }
 
     @Override

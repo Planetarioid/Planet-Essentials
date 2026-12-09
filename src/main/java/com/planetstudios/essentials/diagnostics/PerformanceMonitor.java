@@ -2,8 +2,6 @@ package com.planetstudios.essentials.diagnostics;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -34,7 +32,9 @@ public final class PerformanceMonitor {
         Runtime runtime = Runtime.getRuntime();
         long usedHeap = runtime.totalMemory() - runtime.freeMemory();
         long maxHeap = runtime.maxMemory();
-        samples.addLast(new PerformanceSample(Instant.now(), fps, usedHeap, maxHeap));
+        SystemMemorySampler.Snapshot systemMemory = SystemMemorySampler.current();
+        samples.addLast(new PerformanceSample(Instant.now(), fps, usedHeap, maxHeap,
+                systemMemory.usedBytes(), systemMemory.totalBytes()));
     }
 
     /** Records one frame duration without reading the system wall clock. */

@@ -18,7 +18,8 @@ class DiagnosticsExporterTest {
 
     @Test void exportsOnlyTheProvidedLocalDiagnosticSnapshot() throws Exception {
         PerformanceSample sample = new PerformanceSample(Instant.parse("2026-01-02T03:04:05Z"),
-                144, 128L * 1024 * 1024, 1024L * 1024 * 1024);
+                144, 128L * 1024 * 1024, 1024L * 1024 * 1024,
+                8L * 1024 * 1024 * 1024, 16L * 1024 * 1024 * 1024);
         DiagnosticEvent event = new DiagnosticEvent(Instant.parse("2026-01-02T03:04:06Z"),
                 DiagnosticEventType.SLOW_CLIENT_TICK, 73);
 
@@ -27,13 +28,16 @@ class DiagnosticsExporterTest {
         assertTrue(output.startsWith(temp.resolve("planet-essentials").resolve("exports")));
 
         JsonObject json = JsonParser.parseString(Files.readString(output)).getAsJsonObject();
-        assertEquals(3, json.get("schemaVersion").getAsInt());
+        assertEquals(4, json.get("schemaVersion").getAsInt());
         assertEquals("space-client-benchmark", json.get("exportType").getAsString());
         assertEquals(1, json.getAsJsonArray("performanceSamples").size());
         JsonObject exportedSample = json.getAsJsonArray("performanceSamples").get(0).getAsJsonObject();
         assertEquals(144, exportedSample.get("framesPerSecond").getAsInt());
         assertEquals(128L * 1024 * 1024, exportedSample.get("usedHeapBytes").getAsLong());
         assertEquals(1024L * 1024 * 1024, exportedSample.get("maxHeapBytes").getAsLong());
+        assertEquals(8L * 1024 * 1024 * 1024, exportedSample.get("usedSystemMemoryBytes").getAsLong());
+        assertEquals(16L * 1024 * 1024 * 1024, exportedSample.get("totalSystemMemoryBytes").getAsLong());
+        assertEquals(0.5, exportedSample.get("systemMemoryUsageRatio").getAsDouble(), 0.000001);
         assertEquals("SLOW_CLIENT_TICK", json.getAsJsonArray("events").get(0)
                 .getAsJsonObject().get("type").getAsString());
         assertEquals(73, json.getAsJsonArray("events").get(0)

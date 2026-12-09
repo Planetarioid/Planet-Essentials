@@ -17,6 +17,14 @@ class PerformanceMonitorTest {
         assertTrue(latest.usedHeapBytes() >= 0);
         assertTrue(latest.maxHeapBytes() >= latest.usedHeapBytes());
         assertTrue(latest.heapUsageRatio() >= 0.0 && latest.heapUsageRatio() <= 1.0);
+        if (latest.systemMemoryAvailable()) {
+            assertTrue(latest.usedSystemMemoryBytes() >= 0L);
+            assertTrue(latest.totalSystemMemoryBytes() >= latest.usedSystemMemoryBytes());
+            assertTrue(latest.systemMemoryUsageRatio() >= 0.0 && latest.systemMemoryUsageRatio() <= 1.0);
+        } else {
+            assertEquals(-1L, latest.usedSystemMemoryBytes());
+            assertEquals(-1L, latest.totalSystemMemoryBytes());
+        }
     }
 
     @Test
