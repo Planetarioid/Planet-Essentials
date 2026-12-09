@@ -17,6 +17,12 @@ import java.util.List;
 /** HUD editor with live layout preview and portable clipboard presets. */
 public final class HudEditorScreen extends Screen {
     private static final int ACCENT = 0xFF55C7FF;
+    private static final int[] COLOR_VALUES = {
+            -1, 0xFFFFFF, 0x56C8FF, 0x65D6A3, 0xFFC36B, 0xFF805F, 0xD58BFF, 0xFF77A8
+    };
+    private static final String[] COLOR_NAMES = {
+            "AUTO", "WHITE", "CYAN", "MINT", "GOLD", "CORAL", "PURPLE", "PINK"
+    };
     private final Screen parent;
     private List<HudWidgetDefinition> widgets = List.of();
     private String presetStatus = "HUD presets are portable JSON. Copy, then share the clipboard text.";
@@ -30,7 +36,7 @@ public final class HudEditorScreen extends Screen {
     protected void init() {
         widgets = HudWidgetRegistry.snapshot();
         int rowY = 72;
-        int left = Math.max(8, (width - 440) / 2);
+        int left = Math.max(8, (width - 480) / 2);
         for (HudWidgetDefinition definition : widgets) {
             final String id = definition.id();
             addRenderableWidget(Button.builder(toggleLabel(definition), button -> {
@@ -54,11 +60,16 @@ public final class HudEditorScreen extends Screen {
             addRenderableWidget(adjustButton("SC+", left + 318, rowY, () -> adjustScale(id, 0.1f)));
             addRenderableWidget(adjustButton("OP-", left + 344, rowY, () -> adjustOpacity(id, -16)));
             addRenderableWidget(adjustButton("OP+", left + 370, rowY, () -> adjustOpacity(id, 16)));
+            addRenderableWidget(Button.builder(colorLabel(definition), button -> {
+                HudWidgetPlacement placement = placement(definition);
+                placement.color = nextColor(placement.color);
+                saveAndRefresh();
+            }).bounds(left + 396, rowY, 36, 20).build());
             addRenderableWidget(Button.builder(Component.literal("RESET"), button -> {
                 EssentialsRuntime.config().hudWidgetPlacements.remove(id);
                 EssentialsRuntime.save();
                 refreshEditor();
-            }).bounds(left + 396, rowY, 44, 20).build());
+            }).bounds(left + 436, rowY, 44, 20).build());
             rowY += 27;
         }
 
@@ -131,6 +142,21 @@ public final class HudEditorScreen extends Screen {
                         definition.enabledByDefault()));
     }
 
+    private Component colorLabel(HudWidgetDefinition definition) {
+        HudWidgetPlacement placement = placement(definition);
+        for (int i = 0; i < COLOR_VALUES.length; i++) {
+            if (placement.color == COLOR_VALUES[i]) return Component.literal(COLOR_NAMES[i]);
+        }
+        return Component.literal("AUTO");
+    }
+
+    private static int nextColor(int current) {
+        for (int i = 0; i < COLOR_VALUES.length; i++) {
+            if (COLOR_VALUES[i] == current) return COLOR_VALUES[(i + 1) % COLOR_VALUES.length];
+        }
+        return COLOR_VALUES[1];
+    }
+
     private Component toggleLabel(HudWidgetDefinition definition) {
         HudWidgetPlacement placement = placement(definition);
         String name = shortName(definition.id());
@@ -174,7 +200,7 @@ public final class HudEditorScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 24, 0xFFF4FAFF);
-        graphics.drawCenteredString(font, "Toggle, position, scale (0.5x-2.0x), and fade each widget.",
+        graphics.drawCenteredString(font, "Toggle, position, scale, fade, and cycle each widget's color.",
                 width / 2, 39, 0xFF8FAFC8);
         graphics.drawCenteredString(font, presetStatus, width / 2, 53, 0xFF8FAFC8);
 
@@ -203,7 +229,8 @@ public final class HudEditorScreen extends Screen {
             graphics.pose().translate(innerX + position.x(), innerY + position.y());
             graphics.pose().scale(placement.scale, placement.scale);
             int alpha = 0xFF * placement.opacity / 255;
-            graphics.drawString(font, label, 0, 0, (alpha << 24) | 0x0070D7FF, true);
+            int previewColor = placement.color >= 0 ? placement.color : 0x70D7FF;
+            graphics.drawString(font, label, 0, 0, (alpha << 24) | previewColor, true);
             graphics.pose().popMatrix();
         }
 

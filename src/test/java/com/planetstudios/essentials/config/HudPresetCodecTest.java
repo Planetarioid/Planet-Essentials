@@ -18,9 +18,11 @@ class HudPresetCodecTest {
         assertEquals(-24, decoded.get("planet_essentials:keystrokes").offsetY);
         original.get("planet_essentials:keystrokes").scale = 1.4f;
         original.get("planet_essentials:keystrokes").opacity = 180;
+        original.get("planet_essentials:keystrokes").color = 0x56C8FF;
         decoded = HudPresetCodec.decode(HudPresetCodec.encode(original));
         assertEquals(1.4f, decoded.get("planet_essentials:keystrokes").scale, 0.0001f);
         assertEquals(180, decoded.get("planet_essentials:keystrokes").opacity);
+        assertEquals(0x56C8FF, decoded.get("planet_essentials:keystrokes").color);
     }
 
     @Test void readsVersionOnePresetsWithDefaultScaleAndOpacity() {
@@ -28,6 +30,7 @@ class HudPresetCodecTest {
         var decoded = HudPresetCodec.decode(legacy);
         assertEquals(1.0f, decoded.get("planet_essentials:fps").scale);
         assertEquals(255, decoded.get("planet_essentials:fps").opacity);
+        assertEquals(-1, decoded.get("planet_essentials:fps").color);
     }
 
     @Test void rejectsUnrecognizedPresetFormat() {

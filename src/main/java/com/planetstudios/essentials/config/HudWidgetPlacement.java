@@ -10,6 +10,8 @@ public final class HudWidgetPlacement {
     public boolean enabled = true;
     public float scale = 1.0f;
     public int opacity = 255;
+    /** RGB override; -1 preserves the widget's built-in color. */
+    public int color = -1;
 
     public HudWidgetPlacement() {}
 
@@ -28,5 +30,6 @@ public final class HudWidgetPlacement {
         if (!Float.isFinite(scale)) scale = 1.0f;
         scale = Math.max(0.5f, Math.min(2.0f, scale));
         opacity = Math.max(0, Math.min(255, opacity));
+        if (color < -1 || color > 0xFFFFFF) color = -1;
     }
 }

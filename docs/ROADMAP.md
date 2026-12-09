@@ -134,7 +134,8 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [x] Live FPS, process/system CPU, JVM/system-memory, server-latency, and per-frame frame-time history graphs in the Performance Analyzer; frame-time graph uses captured frame durations and marks slower frames by pacing thresholds
 - [~] Performance Analyzer includes a compact GPU history graph; NVIDIA telemetry uses an optional driver query and requires an active-renderer match. Layout, sensor availability, and runtime overhead await in-game validation
 - [ ] Clear unavailable-sensor states; never invent or imply unsupported sensor readings
-- [~] HUD widget visibility, nine anchors, X/Y offsets, scale (0.5x-2.0x), opacity, and portable presets; runtime visual validation remains pending. Colors, formatting, and compact/graph modes remain planned
+- [x] HUD widget visibility, nine anchors, X/Y offsets, scale (0.5x-2.0x), opacity, per-widget color overrides, live preview, and portable preset serialization
+- [~] HUD widget layout, color contrast, and readability await in-game visual validation; formatting and compact/graph modes remain planned
 
 ### Skin management and main-menu integration
 - [ ] Full skin management: upload/import, preview, Classic/Slim model selection, saved skins, apply/change, and export

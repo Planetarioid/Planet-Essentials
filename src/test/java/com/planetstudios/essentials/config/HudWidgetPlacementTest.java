@@ -16,6 +16,7 @@ class HudWidgetPlacementTest {
         assertTrue(!placement.enabled);
         assertEquals(1.0f, placement.scale);
         assertEquals(255, placement.opacity);
+        assertEquals(-1, placement.color);
     }
 
     @Test
@@ -41,5 +42,8 @@ class HudWidgetPlacementTest {
         placement.validate();
         assertEquals(0.5f, placement.scale);
         assertEquals(0, placement.opacity);
+        placement.color = 0x1234567;
+        placement.validate();
+        assertEquals(-1, placement.color);
     }
 }

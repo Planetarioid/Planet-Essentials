@@ -76,8 +76,9 @@ public final class HudWidgetRenderer {
             HudWidgetLayout.Position position = HudWidgetLayout.resolve(
                     placement.anchor, screenWidth, screenHeight,
                     width, height, placement.offsetX, placement.offsetY);
-            int alpha = ((content.color() >>> 24) & 0xFF) * placement.opacity / 255;
-            int color = (content.color() & 0x00FFFFFF) | (alpha << 24);
+            int baseColor = placement.color >= 0 ? 0xFF000000 | placement.color : content.color();
+            int alpha = ((baseColor >>> 24) & 0xFF) * placement.opacity / 255;
+            int color = (baseColor & 0x00FFFFFF) | (alpha << 24);
             graphics.pose().pushMatrix();
             graphics.pose().translate(position.x(), position.y());
             graphics.pose().scale(placement.scale, placement.scale);
