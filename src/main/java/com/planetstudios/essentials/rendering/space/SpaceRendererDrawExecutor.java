@@ -31,6 +31,25 @@ public final class SpaceRendererDrawExecutor {
     private SpaceRendererDrawExecutor() {}
 
     /**
+     * Resolves every captured vanilla pipeline variant before a pass can submit
+     * its first draw. A missing later-layer variant must fail before any earlier
+     * layer has already been rendered by Space Renderer.
+     */
+    static void validateCapturedPipelineVariants(
+            SpaceRendererDrawPlan plan, SpaceRendererVanillaPassSnapshot snapshot) {
+        Objects.requireNonNull(plan, "plan");
+        Objects.requireNonNull(snapshot, "snapshot");
+        for (SpaceRendererDrawPlan.Batch batch : plan.batches()) {
+            var vanillaLayer = snapshot.layerPipelines().get(batch.layer());
+            if (vanillaLayer == null) {
+                throw new IllegalStateException(
+                        "Captured vanilla pipeline is missing for terrain layer " + batch.layer());
+            }
+            SpaceRendererVanillaPipelineCache.resolve(batch.layer(), vanillaLayer);
+        }
+    }
+
+    /**
      * Selects only the layers belonging to the supplied native Minecraft
      * render group, then submits that immutable slice. This prevents callers
      * from accidentally submitting layers owned by another group.
@@ -60,7 +79,9 @@ public final class SpaceRendererDrawExecutor {
         RenderSystem.assertOnRenderThread();
         Objects.requireNonNull(snapshot, "snapshot");
         snapshot.validateCurrent(RenderSystem.getDevice());
-        return submitInternal(pass, framePlan.forGroup(snapshot.group()), sectionUniforms,
+        SpaceRendererDrawPlan groupPlan = framePlan.forGroup(snapshot.group());
+        validateCapturedPipelineVariants(groupPlan, snapshot);
+        return submitInternal(pass, groupPlan, sectionUniforms,
                 cameraX, cameraY, cameraZ,
                 snapshot.blockAtlas(), snapshot.blockAtlasSampler(),
                 snapshot.lightmap(), snapshot.lightmapSampler(),
@@ -87,6 +108,7 @@ public final class SpaceRendererDrawExecutor {
         if (!groupPlan.isReady() || groupPlan.drawCount() <= 0) {
             return new SubmissionResult(groupPlan.frameSequence(), 0);
         }
+        validateCapturedPipelineVariants(groupPlan, snapshot);
         validatePlanBeforeSubmission(groupPlan, sectionUniforms,
                 cameraX, cameraY, cameraZ);
         try (RenderPass pass = snapshot.openPass(
@@ -124,6 +146,7 @@ public final class SpaceRendererDrawExecutor {
                         SpaceRendererSubmissionGuard.State.SKIPPED,
                         0, true, null, null);
             }
+            validateCapturedPipelineVariants(groupPlan, snapshot);
             validatePlanBeforeSubmission(groupPlan, sectionUniforms,
                     cameraX, cameraY, cameraZ);
         } catch (RuntimeException failure) {

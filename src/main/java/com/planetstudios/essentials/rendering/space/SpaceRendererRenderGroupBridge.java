@@ -36,7 +36,6 @@ public final class SpaceRendererRenderGroupBridge {
         RenderSystem.assertOnRenderThread();
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(group, "group");
-        Objects.requireNonNull(blockAtlasSampler, "blockAtlasSampler");
         // Never let a failed preflight expose a snapshot from a previous group/frame.
         lastValidatedSnapshot = null;
         lastSubmissionAttempt = null;
@@ -46,6 +45,10 @@ public final class SpaceRendererRenderGroupBridge {
         if (!groupPlan.isReady() || groupPlan.drawCount() == 0) {
             return publish(new Preflight(groupPlan.frameSequence(), 0,
                     FallbackReason.FRAME_NOT_READY, false));
+        }
+        if (blockAtlasSampler == null) {
+            return publish(new Preflight(groupPlan.frameSequence(), groupPlan.drawCount(),
+                    FallbackReason.SNAPSHOT_UNAVAILABLE, false));
         }
 
         try {
