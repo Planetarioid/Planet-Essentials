@@ -14,9 +14,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /** Client-side Prism shader pack discovery and transactional GPU compilation lifecycle. */
 public final class ShaderPackRuntime {
@@ -28,6 +27,7 @@ public final class ShaderPackRuntime {
     private static volatile String compiledPackId = "";
     /** Fast-path publication flag; avoids allocating a pipeline snapshot from render/worker hooks. */
     private static volatile boolean compiledProgramsAvailable;
+    private static volatile boolean fxaaProgramAvailable;
     private static volatile PrismPostProcessGraph compiledPostProcessGraph;
 
     private ShaderPackRuntime() {}
@@ -44,7 +44,9 @@ public final class ShaderPackRuntime {
                 .filter(pack -> pack.manifest().id().equals(selectedId))
                 .findFirst().orElse(null);
         List<com.planetstudios.essentials.rendering.shaders.ShaderProgramSpec> programs =
-                selectedPack == null ? List.of() : selectedPack.programs();
+                new ArrayList<>(selectedPack == null ? List.of() : selectedPack.programs());
+        boolean packDefinesFxaa = programs.stream().anyMatch(program -> program.id().equals(PrismFxaaProgram.ID));
+        if (!packDefinesFxaa) programs.add(PrismFxaaProgram.spec());
         PrismPostProcessGraph postProcessGraph = selectedPack == null
                 ? null : selectedPack.manifest().resolvedWorldPostProcessGraph();
 
@@ -60,10 +62,12 @@ public final class ShaderPackRuntime {
                 compiledPackId = selectedId;
                 compiledPostProcessGraph = postProcessGraph;
                 compiledProgramsAvailable = !programs.isEmpty();
+                fxaaProgramAvailable = PIPELINE.program(PrismFxaaProgram.ID) != null;
                 PrismTerrainVanillaPipelineCache.clear();
                 LOGGER.info("Prism compiled and published {} shader programs for pack '{}' (generation {}).",
                         PIPELINE.snapshot().programCount(), compiledPackId, PIPELINE.snapshot().generation());
             } else {
+                fxaaProgramAvailable = PIPELINE.program(PrismFxaaProgram.ID) != null;
                 LOGGER.warn("Prism shader reload failed; the previous compiled generation remains cached: {}",
                         PIPELINE.snapshot().lastFailure());
             }
@@ -86,6 +90,15 @@ public final class ShaderPackRuntime {
                 && config.selectedShaderPack.equals(compiledPackId);
     }
 
+    /** True when a program may be submitted in the current feature state. */
+    public static boolean isProgramAvailable(String programId) {
+        if (PrismFxaaProgram.ID.equals(programId)) {
+            return compiledProgramsAvailable && fxaaProgramAvailable
+                    && EssentialsRuntime.config().antiAliasingEnabled;
+        }
+        return isEnabled();
+    }
+
     public static String selectedPackId() { return EssentialsRuntime.config().selectedShaderPack; }
     public static String compiledPackId() { return compiledPackId; }
     public static PrismPostProcessGraph worldPostProcessGraph() {
@@ -103,7 +116,7 @@ public final class ShaderPackRuntime {
     }
 
     public static ShaderBindingLayout programBindings(String programId) {
-        if (!isEnabled()) return null;
+        if (!isProgramAvailable(programId)) return null;
         var program = PIPELINE.program(programId);
         if (program instanceof MinecraftShaderBackend.MinecraftCompiledProgram minecraftProgram) {
             return minecraftProgram.bindings();
@@ -112,7 +125,7 @@ public final class ShaderPackRuntime {
     }
 
     public static RenderPipeline renderPipeline(String programId) {
-        if (!isEnabled()) return null;
+        if (!isProgramAvailable(programId)) return null;
         var program = PIPELINE.program(programId);
         if (program instanceof MinecraftShaderBackend.MinecraftCompiledProgram minecraftProgram) {
             return minecraftProgram.pipeline();
@@ -129,6 +142,7 @@ public final class ShaderPackRuntime {
         lastResourceManager = null;
         compiledPackId = "";
         compiledProgramsAvailable = false;
+        fxaaProgramAvailable = false;
         compiledPostProcessGraph = null;
         if (RenderSystem.isOnRenderThread()) {
             PrismTerrainVanillaPipelineCache.clear();

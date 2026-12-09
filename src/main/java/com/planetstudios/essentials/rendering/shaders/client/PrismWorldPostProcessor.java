@@ -6,14 +6,16 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
+import com.planetstudios.essentials.EssentialsRuntime;
+import com.planetstudios.essentials.PlanetEssentials;
+import com.planetstudios.essentials.rendering.shaders.PrismPostProcessGraph;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 
+import java.util.List;
 import java.util.OptionalDouble;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.planetstudios.essentials.PlanetEssentials;
-
-/** Optional world post-process graph integration at the END_MAIN drawing stage. */
+/** Optional fullscreen effects at END_MAIN, after the world and before HUD rendering. */
 public final class PrismWorldPostProcessor {
     private static final PrismRenderTargetManager TARGETS = new PrismRenderTargetManager();
     private static final AtomicBoolean REGISTERED = new AtomicBoolean();
@@ -29,9 +31,31 @@ public final class PrismWorldPostProcessor {
         PrismFrameStageRegistry.register(PrismFrameStage.END_MAIN, context -> render());
     }
 
+    private static PrismPostProcessGraph activeGraph() {
+        PrismPostProcessGraph shaderGraph = ShaderPackRuntime.worldPostProcessGraph();
+        boolean fxaaEnabled = EssentialsRuntime.config().antiAliasingEnabled
+                && ShaderPackRuntime.isProgramAvailable(PrismFxaaProgram.ID);
+        if (shaderGraph == null && !fxaaEnabled) return null;
+
+        PrismPostProcessGraph.Builder builder = PrismPostProcessGraph.builder()
+                .externalInput(PrismPostProcessGraph.SCENE_COLOR);
+        String lastOutput = PrismPostProcessGraph.SCENE_COLOR;
+        if (shaderGraph != null) {
+            for (PrismPostProcessGraph.Pass pass : shaderGraph.passes()) builder.pass(pass);
+            lastOutput = shaderGraph.output();
+        }
+        if (fxaaEnabled) {
+            String output = "planet:fxaa_output";
+            builder.pass(new PrismPostProcessGraph.Pass(
+                    "planet:fxaa_pass", PrismFxaaProgram.ID, List.of(lastOutput), output));
+            lastOutput = output;
+        }
+        if (lastOutput.equals(PrismPostProcessGraph.SCENE_COLOR)) return null;
+        return builder.output(lastOutput).build();
+    }
+
     private static void render() {
-        if (!ShaderPackRuntime.isEnabled()) return;
-        var graph = ShaderPackRuntime.worldPostProcessGraph();
+        var graph = activeGraph();
         if (graph == null) return;
         long generation = ShaderPackRuntime.pipelineSnapshot().generation();
         if (failedGeneration == generation) return;
@@ -50,7 +74,7 @@ public final class PrismWorldPostProcessor {
         } catch (RuntimeException failure) {
             failedGeneration = generation;
             PlanetEssentials.LOGGER.error(
-                    "Prism disabled world post-processing for shader generation {} after a render error",
+                    "Prism disabled fullscreen post-processing for shader generation {} after a render error",
                     generation, failure);
         }
     }

@@ -12,13 +12,15 @@ class SettingsRegistryTest {
         assertTrue(SettingsRegistry.find("systems.event_collection").isPresent());
         assertTrue(SettingsRegistry.find("systems.smart_chunk_scheduler").isPresent());
         assertTrue(SettingsRegistry.find("shaders.enabled").isPresent());
+        assertTrue(SettingsRegistry.find("graphics.anti_aliasing").isPresent());
         assertTrue(SettingsRegistry.find("combat.crosshair_target_indicator").isPresent());
         assertTrue(SettingsRegistry.find("hud.fps").isPresent());
         assertTrue(SettingsRegistry.find("combat.combo_counter").isPresent());
-        assertEquals(10, SettingsRegistry.all().size());
+        assertEquals(11, SettingsRegistry.all().size());
         assertEquals(3, SettingsRegistry.inCategory("diagnostics").size());
         assertEquals(3, SettingsRegistry.inCategory("systems").size());
         assertEquals(1, SettingsRegistry.inCategory("shaders").size());
+        assertEquals(1, SettingsRegistry.inCategory("graphics").size());
         assertEquals(2, SettingsRegistry.inCategory("combat").size());
         assertEquals(1, SettingsRegistry.inCategory("hud").size());
     }
@@ -61,6 +63,16 @@ class SettingsRegistryTest {
         SettingsRegistry.find("shaders.enabled").orElseThrow().set(config, true);
         assertTrue(config.shadersEnabled);
         assertTrue(config.diagnosticsEnabled);
+    }
+
+    @Test
+    void antiAliasingCanBeToggledWithoutEnablingShaderPacks() {
+        EssentialsConfig config = new EssentialsConfig();
+        assertFalse(config.shadersEnabled);
+        assertFalse(config.antiAliasingEnabled);
+        SettingsRegistry.find("graphics.anti_aliasing").orElseThrow().set(config, true);
+        assertTrue(config.antiAliasingEnabled);
+        assertFalse(config.shadersEnabled);
     }
 
     @Test

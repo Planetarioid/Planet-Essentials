@@ -17,4 +17,8 @@ class EssentialsConfigTest {
   EssentialsConfig c=new EssentialsConfig();c.validate();assertFalse(c.shadersEnabled);assertEquals("planet:default",c.selectedShaderPack);
   c.shadersEnabled=true;c.selectedShaderPack="../unsafe";c.validate();assertTrue(c.shadersEnabled);assertEquals("",c.selectedShaderPack);
  }
+ @Test void antiAliasingIsOptInAndSurvivesConfigValidation(){
+  EssentialsConfig c=new EssentialsConfig();c.validate();assertFalse(c.antiAliasingEnabled);
+  c.antiAliasingEnabled=true;c.validate();assertTrue(c.antiAliasingEnabled);
+ }
 }

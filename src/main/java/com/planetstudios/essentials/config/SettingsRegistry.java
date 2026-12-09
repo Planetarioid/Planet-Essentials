@@ -52,6 +52,10 @@ public final class SettingsRegistry {
                 "Enable Prism shaders", "Enable the selected Prism shader pack. Turning this off immediately bypasses Prism effects.",
                 SettingDefinition.Kind.BOOLEAN, false, value -> value != null,
                 config -> config.shadersEnabled, (config, value) -> config.shadersEnabled = value));
+        register(new SettingDefinition<>("graphics.anti_aliasing", "graphics",
+                "Anti-aliasing", "Apply conservative FXAA to world edges independently of Prism shader packs.",
+                SettingDefinition.Kind.BOOLEAN, false, value -> value != null,
+                config -> config.antiAliasingEnabled, (config, value) -> config.antiAliasingEnabled = value));
     }
 
     private SettingsRegistry() {}

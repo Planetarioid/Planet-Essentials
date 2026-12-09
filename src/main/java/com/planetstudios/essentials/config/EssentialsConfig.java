@@ -13,6 +13,7 @@ public final class EssentialsConfig {
  public Map<String,HudWidgetPlacement> hudWidgetPlacements=new TreeMap<>();
  public boolean performanceMonitoringEnabled=false, eventCollectionEnabled=false;
  public boolean shadersEnabled=false;
+ public boolean antiAliasingEnabled=false;
  public String selectedShaderPack="planet:default";
  public int diagnosticsHistorySize=120;
  public String activeProfile="default";

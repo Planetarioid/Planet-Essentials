@@ -29,7 +29,7 @@ public final class PrismDrawExecutor {
         if (vertexOffset < 0 || vertexCount <= 0) {
             throw new IllegalArgumentException("Invalid Prism vertex range");
         }
-        if (!ShaderPackRuntime.isEnabled()) return false;
+        if (!ShaderPackRuntime.isProgramAvailable(programId)) return false;
         RenderPipeline pipeline = ShaderPackRuntime.renderPipeline(programId);
         if (pipeline == null) return false;
 
