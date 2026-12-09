@@ -70,3 +70,5 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 ## License boundary
 
 Sodium's public repository currently uses PolyForm Shield 1.0.0 rather than an unrestricted permissive license. Space Renderer therefore implements general rendering concepts independently instead of copying or repackaging Sodium source code. Review the official [Sodium repository](https://github.com/CaffeineMC/sodium) and [license](https://github.com/CaffeineMC/sodium/blob/dev/LICENSE.md) before any source reuse.
+
+GPU terrain storage is allocated only on the first valid mesh upload. Merely opening a world or initializing the renderer does not reserve the full GPU arena.

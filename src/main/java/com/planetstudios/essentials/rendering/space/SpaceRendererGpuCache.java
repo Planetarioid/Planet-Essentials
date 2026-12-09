@@ -57,8 +57,8 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
             currentBytes -= existing.bytes;
             retire(existing.mesh);
         }
-        if (storage == null) throw new IllegalStateException("GPU storage was not initialized for the active device");
-        SpaceRendererGpuStorage.Upload allocation = storage.upload(source);
+        SpaceRendererGpuStorage activeStorage = ensureStorage(device);
+        SpaceRendererGpuStorage.Upload allocation = activeStorage.upload(source);
         if (allocation == null) {
             // A full or fragmented arena needs an LRU region to retire. Do not
             // pretend the upload succeeded: the bounded upload queue will retry
@@ -249,7 +249,25 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
             }
         }
         ownerDevice = current;
-        storage = new SpaceRendererGpuStorage(current, Math.toIntExact(maxBytes - (maxBytes % 36L)));
+        // Defer the large arena allocation until the first valid mesh upload.
+        storage = null;
+    }
+
+    private SpaceRendererGpuStorage ensureStorage(GpuDevice current) {
+        ensureDevice(current);
+        if (storage == null) {
+            storage = new SpaceRendererGpuStorage(
+                    current, Math.toIntExact(maxBytes - (maxBytes % 36L)));
+        }
+        return storage;
+    }
+
+    /** Handles device replacement without allocating a new arena when no meshes are uploaded. */
+    public void ensureActiveDevice() {
+        RenderSystem.assertOnRenderThread();
+        ensureOpen();
+        GpuDevice current = RenderSystem.getDevice();
+        if (current != null) ensureDevice(current);
     }
 
     /** Retires one least-recently-used region so a failed allocation can retry after its fence. */

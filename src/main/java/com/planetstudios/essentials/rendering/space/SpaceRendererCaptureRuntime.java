@@ -236,6 +236,13 @@ public final class SpaceRendererCaptureRuntime {
             currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
             return currentFrame;
         }
+        try {
+            GPU_CACHE.ensureActiveDevice();
+        } catch (RuntimeException failure) {
+            PlanetEssentials.LOGGER.warn("Space Renderer could not switch to the active GPU device", failure);
+            currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
+            return currentFrame;
+        }
 
         Map<?, ?> drawsPerLayer = (Map<?, ?>) rendered.drawsPerLayer();
         ArrayList<Object> allDraws = new ArrayList<>();
