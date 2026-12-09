@@ -11,6 +11,9 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -257,6 +260,17 @@ public final class SpaceRendererDrawExecutor {
         int submitted = 0;
         sectionUniforms.beginFrame();
         try {
+            Map<SpaceRendererDrawPlan.DrawCommand, GpuBufferSlice> uniformSlices = new IdentityHashMap<>();
+            sectionUniforms.beginUpload();
+            for (SpaceRendererDrawPlan.Batch batch : plan.batches()) {
+                for (SpaceRendererDrawPlan.DrawCommand command : batch.draws()) {
+                    var section = command.draw().input().section();
+                    uniformSlices.put(command, sectionUniforms.upload(
+                            section.x(), section.y(), section.z(), cameraX, cameraY, cameraZ));
+                }
+            }
+            sectionUniforms.endUpload();
+
             var dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(
                     capturedModelView == null ? RenderSystem.getModelViewMatrix() : capturedModelView,
                     new Vector4f(1.0f),
@@ -284,9 +298,10 @@ public final class SpaceRendererDrawExecutor {
                         throw new IllegalStateException("Space Renderer draw plan references a retired mesh");
                     }
 
-                    var section = draw.input().section();
-                    var uniformSlice = sectionUniforms.upload(
-                            section.x(), section.y(), section.z(), cameraX, cameraY, cameraZ);
+                    GpuBufferSlice uniformSlice = uniformSlices.get(command);
+                    if (uniformSlice == null) {
+                        throw new IllegalStateException("Space Renderer draw has no prepared section uniform slice");
+                    }
                     SpaceRendererSectionUniformBuffer.bind(pass, uniformSlice);
 
                     pass.setVertexBuffer(0, mesh.vertexBuffer());

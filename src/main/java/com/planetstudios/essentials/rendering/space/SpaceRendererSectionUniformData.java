@@ -20,6 +20,20 @@ public final class SpaceRendererSectionUniformData {
      */
     public static ByteBuffer encode(int sectionX, int sectionY, int sectionZ,
             double cameraX, double cameraY, double cameraZ) {
+        ByteBuffer buffer = ByteBuffer.allocateDirect(BYTE_SIZE).order(ByteOrder.nativeOrder());
+        write(buffer, 0, sectionX, sectionY, sectionZ, cameraX, cameraY, cameraZ);
+        buffer.position(BYTE_SIZE);
+        return buffer.flip();
+    }
+
+    /** Writes the vec4 directly into an existing mapped buffer at the supplied byte offset. */
+    public static void write(ByteBuffer destination, int offset,
+            int sectionX, int sectionY, int sectionZ,
+            double cameraX, double cameraY, double cameraZ) {
+        if (destination == null) throw new NullPointerException("destination");
+        if (offset < 0 || offset > destination.limit() - BYTE_SIZE) {
+            throw new IndexOutOfBoundsException("Section uniform write exceeds the mapped buffer");
+        }
         if (!Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)) {
             throw new IllegalArgumentException("Camera coordinates must be finite");
         }
@@ -28,12 +42,12 @@ public final class SpaceRendererSectionUniformData {
         float originY = toFiniteFloat((double) sectionY * 16.0 - cameraY);
         float originZ = toFiniteFloat((double) sectionZ * 16.0 - cameraZ);
 
-        ByteBuffer buffer = ByteBuffer.allocateDirect(BYTE_SIZE).order(ByteOrder.nativeOrder());
-        buffer.putFloat(originX);
-        buffer.putFloat(originY);
-        buffer.putFloat(originZ);
-        buffer.putFloat(0.0f);
-        return buffer.flip();
+        ByteBuffer target = destination.duplicate().order(ByteOrder.nativeOrder());
+        target.position(offset);
+        target.putFloat(originX);
+        target.putFloat(originY);
+        target.putFloat(originZ);
+        target.putFloat(0.0f);
     }
 
     private static float toFiniteFloat(double value) {

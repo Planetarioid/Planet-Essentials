@@ -6,9 +6,9 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Objects;
 
 /**
@@ -26,6 +26,8 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
     private final MappableRingBuffer ring;
     private int nextSection;
     private boolean frameOpen;
+    private GpuBuffer.MappedView mappedView;
+    private ByteBuffer mappedData;
     private boolean closed;
 
     public SpaceRendererSectionUniformBuffer() {
@@ -51,8 +53,31 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
         RenderSystem.assertOnRenderThread();
         ensureOpen();
         if (frameOpen) throw new IllegalStateException("Space Renderer uniform frame is already open");
+        if (mappedView != null) throw new IllegalStateException("Space Renderer uniform upload is still mapped");
         nextSection = 0;
         frameOpen = true;
+    }
+
+    /** Maps the selected ring buffer once so all section origins can be packed in one upload phase. */
+    public void beginUpload() {
+        RenderSystem.assertOnRenderThread();
+        ensureFrameOpen();
+        if (mappedView != null) throw new IllegalStateException("Space Renderer uniform upload is already mapped");
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        mappedView = encoder.mapBuffer(
+                ring.currentBuffer().slice(0, capacityBytes()), false, true);
+        mappedData = mappedView.data().order(ByteOrder.nativeOrder());
+    }
+
+    /** Closes the single mapped upload view before any draw reads the uniform buffer. */
+    public void endUpload() {
+        RenderSystem.assertOnRenderThread();
+        ensureFrameOpen();
+        if (mappedView == null) throw new IllegalStateException("Space Renderer uniform upload is not mapped");
+        GpuBuffer.MappedView retiring = mappedView;
+        mappedView = null;
+        mappedData = null;
+        retiring.close();
     }
 
     /**
@@ -67,15 +92,14 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
             throw new IllegalStateException("Space Renderer section uniform frame capacity exceeded");
         }
 
-        int offset = Math.multiplyExact(nextSection, stride);
-        ByteBuffer source = SpaceRendererSectionUniformData.encode(
-                sectionX, sectionY, sectionZ, cameraX, cameraY, cameraZ);
-        GpuBuffer buffer = ring.currentBuffer();
-        GpuBufferSlice destination = buffer.slice(offset, SpaceRendererSectionUniformData.BYTE_SIZE);
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        try (GpuBuffer.MappedView mapped = encoder.mapBuffer(destination, false, true)) {
-            MemoryUtil.memCopy(source, mapped.data());
+        if (mappedData == null) {
+            throw new IllegalStateException("Space Renderer uniform upload phase has not started");
         }
+        int offset = Math.multiplyExact(nextSection, stride);
+        SpaceRendererSectionUniformData.write(mappedData, offset,
+                sectionX, sectionY, sectionZ, cameraX, cameraY, cameraZ);
+        GpuBufferSlice destination = ring.currentBuffer().slice(
+                offset, SpaceRendererSectionUniformData.BYTE_SIZE);
         nextSection++;
         return destination;
     }
@@ -94,6 +118,7 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
     public void endFrame() {
         RenderSystem.assertOnRenderThread();
         ensureFrameOpen();
+        if (mappedView != null) endUpload();
         ring.rotate();
         frameOpen = false;
     }
