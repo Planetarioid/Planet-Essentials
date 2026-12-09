@@ -44,7 +44,7 @@ public final class DiagnosticsExporter {
         try {
             Files.createDirectories(exportDirectory);
             JsonObject root = new JsonObject();
-            root.addProperty("schemaVersion", 5);
+            root.addProperty("schemaVersion", 6);
             root.addProperty("exportType", "space-client-benchmark");
             root.addProperty("exportedAt", Instant.now().toString());
 
@@ -68,6 +68,8 @@ public final class DiagnosticsExporter {
                 item.addProperty("processCpuAvailable", sample.processCpuAvailable());
                 item.addProperty("systemCpuLoad", sample.systemCpuLoad());
                 item.addProperty("systemCpuAvailable", sample.systemCpuAvailable());
+                item.addProperty("networkLatencyMillis", sample.networkLatencyMillis());
+                item.addProperty("networkLatencyAvailable", sample.networkLatencyAvailable());
                 performance.add(item);
             }
             root.add("performanceSamples", performance);

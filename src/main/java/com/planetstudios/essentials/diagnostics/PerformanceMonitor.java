@@ -28,6 +28,11 @@ public final class PerformanceMonitor {
     }
 
     public synchronized void recordFps(int fps) {
+        recordFps(fps, -1);
+    }
+
+    public synchronized void recordFps(int fps, int networkLatencyMillis) {
+        if (networkLatencyMillis < -1 || networkLatencyMillis > 60_000) networkLatencyMillis = -1;
         if (samples.size() == capacity) samples.removeFirst();
         Runtime runtime = Runtime.getRuntime();
         long usedHeap = runtime.totalMemory() - runtime.freeMemory();
@@ -35,7 +40,7 @@ public final class PerformanceMonitor {
         SystemMemorySampler.Snapshot systemMemory = SystemMemorySampler.current();
         CpuTelemetrySampler.Snapshot cpu = CpuTelemetrySampler.current();
         samples.addLast(new PerformanceSample(Instant.now(), fps, usedHeap, maxHeap,
-                systemMemory.usedBytes(), systemMemory.totalBytes(), cpu.processLoad(), cpu.systemLoad()));
+                systemMemory.usedBytes(), systemMemory.totalBytes(), cpu.processLoad(), cpu.systemLoad(), networkLatencyMillis));
     }
 
     /** Records one frame duration without reading the system wall clock. */

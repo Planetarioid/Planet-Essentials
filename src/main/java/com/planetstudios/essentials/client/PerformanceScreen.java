@@ -165,15 +165,16 @@ public final class PerformanceScreen extends Screen {
         drawFpsGraph(graphics, graphX, 84, fpsSamples);
         drawCpuGraph(graphics, graphX, 166, fpsSamples);
         drawMemoryGraph(graphics, graphX, 236, fpsSamples);
+        drawNetworkGraph(graphics, graphX, 300, fpsSamples);
 
         graphics.drawCenteredString(font, String.format(Locale.ROOT,
                 "Frame time p50 %.2f ms  |  p95 %.2f ms  |  p99 %.2f ms  |  Worst %.2f ms",
-                p50, p95, p99, worstFrameTime), width / 2, 308, 0xFFB9D4EC);
+                p50, p95, p99, worstFrameTime), width / 2, 354, 0xFFB9D4EC);
         graphics.drawCenteredString(font, "BOTTLENECK ESTIMATE: " + finding.description(),
-                width / 2, 324, 0xFFFFC98B);
+                width / 2, 370, 0xFFFFC98B);
         graphics.drawCenteredString(font, "PRESET: " + EssentialsRuntime.config().performancePreset.toUpperCase(Locale.ROOT)
                         + "  •  Presets adjust vanilla settings and can be customized afterward.",
-                width / 2, 340, 0xFF8FAFC8);
+                width / 2, 386, 0xFF8FAFC8);
         graphics.drawCenteredString(font, exportStatus, width / 2, height - 84, 0xFF8FAFC8);
         graphics.drawCenteredString(font,
                 "Benchmark includes mod versions, vanilla options, resource packs, heap, FPS, frame times and events.",
@@ -238,6 +239,24 @@ public final class PerformanceScreen extends Screen {
                 int height = (int) Math.round(sample.systemMemoryUsageRatio() * plotHeight);
                 graphics.fill(barX + 1, y + 51 - height, barX + 2, y + 51, 0xFFFFC36B);
             }
+        }
+    }
+
+    private void drawNetworkGraph(GuiGraphics graphics, int x, int y, List<PerformanceSample> samples) {
+        PerformanceSample latest = samples.isEmpty() ? null : samples.getLast();
+        String detail = latest == null || !latest.networkLatencyAvailable()
+                ? "PING n/a" : "PING " + latest.networkLatencyMillis() + " ms";
+        drawGraphFrame(graphics, x, y, GRAPH_WIDTH, 44, "NETWORK LATENCY", detail);
+        int plotHeight = 24;
+        int count = Math.min(samples.size(), GRAPH_WIDTH - 12);
+        int start = samples.size() - count;
+        for (int i = 0; i < count; i++) {
+            PerformanceSample sample = samples.get(start + i);
+            if (!sample.networkLatencyAvailable()) continue;
+            int barHeight = (int) Math.round(Math.min(1.0, sample.networkLatencyMillis() / 250.0) * plotHeight);
+            int barX = x + 6 + i;
+            graphics.fill(barX, y + 39 - barHeight, barX + 1, y + 39,
+                    sample.networkLatencyMillis() >= 150 ? 0xFFFFA45B : 0xFF65D6A3);
         }
     }
 

@@ -121,7 +121,7 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
             }
 
             if (performanceSamplingEnabledForCurrentTick && client.level != null) {
-                EssentialsRuntime.performance().recordFps(Minecraft.getInstance().getFps());
+                EssentialsRuntime.performance().recordFps(Minecraft.getInstance().getFps(), currentServerLatencyMillis(client));
             }
             if (eventCollectionEnabledForCurrentTick && tickStartedAtNanos != 0L) {
                 long elapsed = System.nanoTime() - tickStartedAtNanos;
@@ -158,6 +158,15 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
     public static CompletableFuture<Identifier> decodeAndRegisterTextureWithVanillaFallback(
             Identifier resourceId) {
         return TextureFallback.orElse(decodeAndRegisterTexture(resourceId), resourceId);
+    }
+
+    /** Returns server-reported latency for the local player, or -1 when unavailable. */
+    private static int currentServerLatencyMillis(Minecraft client) {
+        if (client.player == null || client.getConnection() == null) return -1;
+        var playerInfo = client.getConnection().getPlayerInfo(client.player.getUUID());
+        if (playerInfo == null) return -1;
+        int latency = playerInfo.getLatency();
+        return latency >= 0 && latency <= 60_000 ? latency : -1;
     }
 
     private static void record(DiagnosticEventType type) {

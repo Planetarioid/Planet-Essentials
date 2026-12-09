@@ -6,7 +6,8 @@ import java.time.Instant;
 public record PerformanceSample(Instant timestamp, int framesPerSecond,
                                 long usedHeapBytes, long maxHeapBytes,
                                 long usedSystemMemoryBytes, long totalSystemMemoryBytes,
-                                double processCpuLoad, double systemCpuLoad) {
+                                double processCpuLoad, double systemCpuLoad,
+                                int networkLatencyMillis) {
     public PerformanceSample {
         if (timestamp == null) throw new NullPointerException("timestamp");
         if (framesPerSecond < 0) throw new IllegalArgumentException("framesPerSecond cannot be negative");
@@ -21,6 +22,9 @@ public record PerformanceSample(Instant timestamp, int framesPerSecond,
         if (!validCpuLoad(processCpuLoad) || !validCpuLoad(systemCpuLoad)) {
             throw new IllegalArgumentException("CPU load must be unavailable (-1) or between 0 and 1");
         }
+        if (networkLatencyMillis < -1 || networkLatencyMillis > 60_000) {
+            throw new IllegalArgumentException("Network latency must be unavailable (-1) or between 0 and 60000 ms");
+        }
     }
 
     /** Source-compatible constructor for callers that only have JVM heap data. */
@@ -34,7 +38,7 @@ public record PerformanceSample(Instant timestamp, int framesPerSecond,
                              long usedHeapBytes, long maxHeapBytes,
                              long usedSystemMemoryBytes, long totalSystemMemoryBytes) {
         this(timestamp, framesPerSecond, usedHeapBytes, maxHeapBytes,
-                usedSystemMemoryBytes, totalSystemMemoryBytes, -1.0, -1.0);
+                usedSystemMemoryBytes, totalSystemMemoryBytes, -1.0, -1.0, -1);
     }
 
     private static boolean validCpuLoad(double load) {
@@ -59,5 +63,9 @@ public record PerformanceSample(Instant timestamp, int framesPerSecond,
 
     public boolean systemCpuAvailable() {
         return systemCpuLoad >= 0.0;
+    }
+
+    public boolean networkLatencyAvailable() {
+        return networkLatencyMillis >= 0;
     }
 }

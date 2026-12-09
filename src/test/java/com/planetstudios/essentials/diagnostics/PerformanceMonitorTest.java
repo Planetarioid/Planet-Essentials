@@ -16,6 +16,7 @@ class PerformanceMonitorTest {
         var latest = monitor.snapshot().getLast();
         assertTrue(latest.usedHeapBytes() >= 0);
         assertTrue(latest.maxHeapBytes() >= latest.usedHeapBytes());
+        assertFalse(latest.networkLatencyAvailable());
         assertTrue(latest.heapUsageRatio() >= 0.0 && latest.heapUsageRatio() <= 1.0);
         if (latest.systemMemoryAvailable()) {
             assertTrue(latest.usedSystemMemoryBytes() >= 0L);
@@ -49,6 +50,17 @@ class PerformanceMonitorTest {
         assertEquals(0, monitor.frameSampleCount());
         monitor.recordFrameTime(16_000_000);
         assertEquals(0, monitor.frameTimeSnapshot().getFirst().frameIndex());
+    }
+
+    @Test
+    void recordsNetworkLatencyAndBoundsInvalidReadings() {
+        PerformanceMonitor monitor = new PerformanceMonitor(20);
+        monitor.recordFps(144, 42);
+        assertEquals(42, monitor.snapshot().getLast().networkLatencyMillis());
+        assertTrue(monitor.snapshot().getLast().networkLatencyAvailable());
+        monitor.recordFps(144, 90_000);
+        assertEquals(-1, monitor.snapshot().getLast().networkLatencyMillis());
+        assertFalse(monitor.snapshot().getLast().networkLatencyAvailable());
     }
 
     @Test

@@ -124,10 +124,12 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 ### Hardware and performance HUD
 - [x] Best-effort Minecraft process CPU and total system CPU load sampled at one-second intervals, displayed separately, and included in local benchmark exports; unsupported readings remain unavailable
 - [ ] CPU temperature where supported by the operating system/hardware
+- [x] Best-effort server latency sampling from the active player-list entry, unavailable when not exposed
 - [ ] GPU utilization and temperature where supported by the driver/platform
+- [x] Network latency history graph and local benchmark export, using server-provided latency when available
 - [x] Minecraft Java heap usage sampled with FPS and included in explicit local diagnostics exports
 - [x] System RAM usage sampled best-effort through the operating-system management bean, displayed in the analyzer, and included in local exports; unsupported platforms report unavailable rather than fabricated values
-- [~] Live FPS, process/system CPU, and JVM/system-memory history graphs implemented in the Performance Analyzer; frame-time distribution remains summarized, while GPU and network graphs await reliable telemetry sources and runtime layout validation
+- [~] Live FPS, process/system CPU, and JVM/system-memory history graphs implemented in the Performance Analyzer; frame-time distribution remains summarized, while GPU telemetry awaits a reliable provider and all graph layouts await runtime validation
 - [ ] Clear unavailable-sensor states; never invent or imply unsupported sensor readings
 - [~] HUD widget visibility and positioning controls (anchor and X/Y offsets); scale, opacity, colors, formatting, and compact/graph modes remain planned
 
