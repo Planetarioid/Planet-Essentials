@@ -151,7 +151,7 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [ ] Discovery backed by a documented, reliable directory/service; no fabricated server listings or availability claims
 
 ### Client utilities and organization
-- [ ] Planet Command Center/searchable action palette for client features and settings
+- [~] Planet Command Center with searchable screen navigation and quick toggles for FPS HUD, combo counter, and performance monitoring; in-game interaction validation remains pending
 - [ ] Screenshot manager with browsing, preview, and organization
 - [ ] Resource-pack manager with search, sorting, and preview where possible
 - [ ] Waypoint manager and world information, respecting server authority and information legitimately available to the client

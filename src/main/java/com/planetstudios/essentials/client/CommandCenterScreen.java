@@ -50,7 +50,7 @@ public final class CommandCenterScreen extends Screen {
                 minecraft.setScreen(new PerformanceScreen(this))));
         actions.add(new Action("KEYBIND SEARCH", "keybind controls keyboard shortcuts", () ->
                 minecraft.setScreen(new KeybindSearchScreen(this))));
-        actions.add(new Action("PRISM SHADERS", "shader packs graphics fxaa rendering", () ->
+        actions.add(new Action("PRISM CONTROLS", "shader packs graphics fxaa rendering", () ->
                 minecraft.setScreen(new ShaderSettingsScreen(this))));
         actions.add(new Action("PROFILES", "configuration presets import export", () ->
                 minecraft.setScreen(new ProfilesScreen(this))));
@@ -65,27 +65,21 @@ public final class CommandCenterScreen extends Screen {
         actions.add(new Action("TOGGLE FPS HUD", "show hide frames per second overlay", () -> {
             EssentialsRuntime.config().fpsHudEnabled = !EssentialsRuntime.config().fpsHudEnabled;
             EssentialsRuntime.save();
-            status = "FPS HUD " + (EssentialsRuntime.config().fpsHudEnabled ? "enabled." : "disabled.");
             rebuildResults();
+            status = "FPS HUD " + (EssentialsRuntime.config().fpsHudEnabled ? "enabled." : "disabled.");
         }));
         actions.add(new Action("TOGGLE COMBO COUNTER", "show hide combat streak", () -> {
             EssentialsRuntime.config().comboCounterEnabled = !EssentialsRuntime.config().comboCounterEnabled;
             EssentialsRuntime.save();
-            status = "Combo counter " + (EssentialsRuntime.config().comboCounterEnabled ? "enabled." : "disabled.");
             rebuildResults();
+            status = "Combo counter " + (EssentialsRuntime.config().comboCounterEnabled ? "enabled." : "disabled.");
         }));
         actions.add(new Action("TOGGLE PERFORMANCE MONITORING", "fps sampling frame time telemetry", () -> {
             EssentialsRuntime.config().performanceMonitoringEnabled = !EssentialsRuntime.config().performanceMonitoringEnabled;
             EssentialsRuntime.save();
+            rebuildResults();
             status = "Performance monitoring " + (EssentialsRuntime.config().performanceMonitoringEnabled
                     ? "enabled." : "disabled.");
-            rebuildResults();
-        }));
-        actions.add(new Action("TOGGLE PRISM SHADERS", "enable disable shader effects", () -> {
-            EssentialsRuntime.config().shadersEnabled = !EssentialsRuntime.config().shadersEnabled;
-            EssentialsRuntime.save();
-            status = "Prism shaders " + (EssentialsRuntime.config().shadersEnabled ? "enabled." : "disabled.");
-            rebuildResults();
         }));
         return actions;
     }
