@@ -5,8 +5,8 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 ## Implemented foundations
 
 - Revision-safe, dimension-aware section identity and lifecycle management.
-- Immutable block-state and model snapshots with bounded memory accounting, including deduplicated fluid-sprite metadata.
-- Bounded asynchronous CPU meshing, including baked block models, biome tint, packed light, ambient occlusion, and fluids. The per-vertex lighting/AO hot path uses scalar neighbor coordinates to avoid temporary array allocation.
+- Exact vanilla section-mesh capture before Minecraft transfers or closes the compiler buffers, preserving compiled block/fluid geometry, atlas UVs, tint, packed light, normals, and quad order.
+- Bounded asynchronous CPU handoff and GPU upload preparation for the copied terrain payloads; live rendering no longer races reconstructed model/fluid meshes against the exact vanilla geometry.
 - Conservative visibility traversal with safe frustum fallback.
 - GPU mesh ownership/cache, bounded upload handoff, render-thread uploads, fenced retirement, and explicit cache invalidation when Minecraft replaces its GPU device.
 - Immutable visible-frame capture, native render-group draw plans, material-aware batching, and camera-sorted translucent index buffers.
@@ -23,10 +23,10 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 
 1. Complete backend-state parity, including state not represented by the public RenderPass API.
 2. Runtime-verify the experimental callback-scoped submission path across all native groups, including visual parity and whole-group cancellation behavior, before enabling it by default.
-3. Connect section snapshot creation to every supported chunk rebuild/change path and verify stale-result invalidation under world transitions.
-4. Preserve all vanilla terrain semantics: fog, overlays, lightmap behavior, animated textures, model layers, fluids, resource packs, and special blocks.
+3. Verify stale-result invalidation under rebuild, unload, reload, and world transitions; delayed GPU invalidations must never evict a newer section revision.
+4. Preserve all vanilla terrain semantics: fog, lightmap behavior, animated atlas updates, layer ordering, resource packs, and special render paths.
 5. Validate visual parity on supported GPU drivers and with ordinary Fabric mods before enabling replacement by default.
-6. Benchmark frame-time distributions, CPU meshing, upload pressure, GPU memory, and translucent sorting against vanilla.
+6. Benchmark frame-time distributions, capture overhead, upload pressure, GPU memory, and translucent sorting against vanilla.
 7. Complete Prism internal-name migration and release/configuration cleanup.
 
 ## Correctness rules
@@ -44,9 +44,9 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 
 | Component | Status |
 |---|---|
-| Section manager and bounded mesh scheduler | Implemented, CI passed |
-| Block-state snapshots and baked-model mesher | Implemented, CI passed |
-| Lighting, AO, biome tint and fluid geometry | Implemented, CI passed |
+| Section manager, revision-safe invalidation, and bounded mesh scheduler | Implemented, CI pending |
+| Exact vanilla compiled-mesh capture and Space Renderer-owned GPU handoff | Implemented, CI pending |
+| Vanilla-compiled lighting, AO, biome tint and fluid geometry | Captured from vanilla mesh; runtime parity pending |
 | Visibility graph and conservative fallback | Implemented, CI passed |
 | GPU cache, upload queue and fenced retirement | Implemented, CI passed |
 | Native terrain pipelines and section uniforms | Implemented, CI passed |
@@ -61,8 +61,8 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 | Replacement decision policy and terminal-result validation | Implemented, CI passed |
 | Live Space Renderer submission and guarded whole-group vanilla takeover | Implemented behind explicit experimental JVM property; runtime parity pending |
 | Fabric third-sprite fluid overlays on exposed sides behind glass/leaves for water, following vanilla selection rules | Implemented, CI passed; runtime parity pending |
-| Flowing/still top-surface sprite selection, vanilla UV orientation, visible bottom faces, and voxel-shape culling | Implemented, CI pending; runtime parity pending |
-| Animated fluid texture timing and broader mod-specific overlay parity | Not started |
+| Independent fluid geometry reconstruction | Retained as a standalone component; not used by the live exact-capture path |
+| Animated atlas updates and broader mod-specific overlay parity | Atlas-backed geometry retained; runtime parity pending |
 | Full visual parity, compatibility and performance validation | Not started |
 
 ## License boundary

@@ -42,7 +42,13 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         if (bytes <= 0 || bytes > maxBytes) return false;
         Key key = new Key(token.key(), mesh.materialId(), source.stage(), mesh.layer());
         Entry existing = entries.get(key);
-        if (existing != null && existing.hash.equals(source.contentHash())) return true;
+        if (existing != null && existing.revision > token.revision()) return false;
+        if (existing != null && existing.hash.equals(source.contentHash())) {
+            if (existing.revision < token.revision()) {
+                entries.put(key, new Entry(existing.mesh, existing.bytes, existing.hash, token.revision()));
+            }
+            return true;
+        }
         // Retire a stale version before allocating its replacement. The region
         // remains unavailable until its GPU fence completes, so the caller
         // retries the upload on a later frame.
@@ -68,7 +74,7 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
             allocation.close();
             throw failure;
         }
-        Entry next = new Entry(replacement, bytes, source.contentHash());
+        Entry next = new Entry(replacement, bytes, source.contentHash(), token.revision());
         while (currentBytes > maxBytes - bytes) {
             Iterator<Map.Entry<Key, Entry>> iterator = entries.entrySet().iterator();
             if (!iterator.hasNext()) break;
@@ -90,6 +96,59 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
                 Objects.requireNonNull(layer, "layer")));
         return entry == null ? null : entry.mesh;
     }
+    /** Removes only meshes from revisions older than the newly-started build. */
+    public int invalidateSectionBefore(SpaceRendererSectionManager.SectionKey section, long revisionExclusive) {
+        RenderSystem.assertOnRenderThread(); ensureOpen();
+        if (revisionExclusive <= 0) throw new IllegalArgumentException("Revision cutoff must be positive");
+        return invalidateMatching(entry -> entry.getKey().section.equals(section)
+                && isOlderThanRevision(entry.getValue().revision, revisionExclusive));
+    }
+
+    /** Removes meshes owned by an unloaded section revision, preserving any later reload. */
+    public int invalidateSectionAtOrBefore(SpaceRendererSectionManager.SectionKey section, long revisionInclusive) {
+        RenderSystem.assertOnRenderThread(); ensureOpen();
+        if (revisionInclusive < 0) throw new IllegalArgumentException("Revision cutoff cannot be negative");
+        return invalidateMatching(entry -> entry.getKey().section.equals(section)
+                && isAtOrBeforeRevision(entry.getValue().revision, revisionInclusive));
+    }
+
+    public int clearDimensionAtOrBefore(String dimension, long revisionInclusive) {
+        RenderSystem.assertOnRenderThread(); ensureOpen();
+        Objects.requireNonNull(dimension, "dimension");
+        if (revisionInclusive < 0) throw new IllegalArgumentException("Revision cutoff cannot be negative");
+        return invalidateMatching(entry -> entry.getKey().section.dimensionId().equals(dimension)
+                && isAtOrBeforeRevision(entry.getValue().revision, revisionInclusive));
+    }
+
+    public int invalidateAllAtOrBefore(long revisionInclusive) {
+        RenderSystem.assertOnRenderThread(); ensureOpen();
+        if (revisionInclusive < 0) throw new IllegalArgumentException("Revision cutoff cannot be negative");
+        return invalidateMatching(entry -> isAtOrBeforeRevision(entry.getValue().revision, revisionInclusive));
+    }
+
+    private int invalidateMatching(java.util.function.Predicate<Map.Entry<Key, Entry>> predicate) {
+        int removed = 0;
+        var iterator = entries.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            if (predicate.test(entry)) {
+                currentBytes -= entry.getValue().bytes;
+                retire(entry.getValue().mesh);
+                iterator.remove();
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    static boolean isOlderThanRevision(long entryRevision, long revisionExclusive) {
+        return entryRevision < revisionExclusive;
+    }
+
+    static boolean isAtOrBeforeRevision(long entryRevision, long revisionInclusive) {
+        return entryRevision <= revisionInclusive;
+    }
+
     public int invalidateSection(SpaceRendererSectionManager.SectionKey section) {
         RenderSystem.assertOnRenderThread(); ensureOpen(); int removed = 0;
         var iterator = entries.entrySet().iterator();
@@ -198,5 +257,5 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         closed = true;
     }
     private record Key(SpaceRendererSectionManager.SectionKey section, String material, PrismFrameStage stage, ChunkSectionLayer layer) {}
-    private record Entry(PrismTerrainGpuMesh mesh, int bytes, String hash) {}
+    private record Entry(PrismTerrainGpuMesh mesh, int bytes, String hash, long revision) {}
 }

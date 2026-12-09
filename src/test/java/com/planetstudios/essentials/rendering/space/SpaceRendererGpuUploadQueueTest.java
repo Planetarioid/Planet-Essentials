@@ -28,6 +28,17 @@ class SpaceRendererGpuUploadQueueTest {
         assertEquals("new", queue.pollBatch(1, 100).get(0).payload());
     }
 
+    @Test void sameSectionMaterialAndStageRemainDistinctAcrossLayers() {
+        var queue = new SpaceRendererGpuUploadQueue<String>(4, 100);
+        var section = token(0);
+        assertTrue(queue.offer(section, "blocks#SOLID#BEFORE_ENTITIES", "solid", 20));
+        assertTrue(queue.offer(section, "blocks#CUTOUT#BEFORE_ENTITIES", "cutout", 30));
+        assertEquals(2, queue.size());
+        var batch = queue.pollBatch(2, 100);
+        assertEquals(java.util.List.of("solid", "cutout"),
+                batch.stream().map(SpaceRendererGpuUploadQueue.UploadRequest::payload).toList());
+    }
+
     @Test void respectsPerBatchByteBudgetAndFifoOrder() {
         var queue = new SpaceRendererGpuUploadQueue<String>(4, 100);
         assertTrue(queue.offer(token(0), "opaque", "a", 30));

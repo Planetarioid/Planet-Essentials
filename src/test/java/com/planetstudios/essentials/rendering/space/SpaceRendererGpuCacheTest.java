@@ -21,4 +21,17 @@ class SpaceRendererGpuCacheTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new SpaceRendererGpuCache((long) Integer.MAX_VALUE + 1L));
     }
+
+    @Test
+    void delayedInvalidationOnlyRemovesOlderRevisions() {
+        assertTrue(SpaceRendererGpuCache.isOlderThanRevision(4, 5));
+        assertFalse(SpaceRendererGpuCache.isOlderThanRevision(5, 5));
+        assertFalse(SpaceRendererGpuCache.isOlderThanRevision(6, 5));
+    }
+
+    @Test
+    void unloadInvalidationPreservesAnyLaterReloadRevision() {
+        assertTrue(SpaceRendererGpuCache.isAtOrBeforeRevision(5, 5));
+        assertFalse(SpaceRendererGpuCache.isAtOrBeforeRevision(6, 5));
+    }
 }

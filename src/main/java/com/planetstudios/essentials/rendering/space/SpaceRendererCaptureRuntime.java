@@ -55,8 +55,11 @@ public final class SpaceRendererCaptureRuntime {
         Objects.requireNonNull(pos, "pos");
         var key = key(level, pos);
         UPLOADS.removeSection(key);
-        queueGpu(() -> GPU_CACHE.invalidateSection(key));
-        return SECTIONS.beginBuild(key);
+        SpaceRendererSectionManager.BuildToken token = SECTIONS.beginBuild(key);
+        // This callback may run after a newer build has already uploaded. The
+        // revision cutoff prevents delayed invalidation from deleting that mesh.
+        queueGpu(() -> GPU_CACHE.invalidateSectionBefore(key, token.revision()));
+        return token;
     }
 
     /**
@@ -86,7 +89,7 @@ public final class SpaceRendererCaptureRuntime {
             }
             if (!SECTIONS.isCurrent(result.token())) continue;
             SpaceRendererMesh mesh = result.value();
-            String queueMaterialKey = mesh.materialId() + "#" + mesh.source().stage().name();
+            String queueMaterialKey = mesh.materialId() + "#" + mesh.layer().name() + "#" + mesh.source().stage().name();
             if (UPLOADS.offer(result.token(), queueMaterialKey, mesh, mesh.source().estimatedCpuBytes())) {
                 queued++;
             } else {
@@ -329,27 +332,34 @@ public final class SpaceRendererCaptureRuntime {
 
     public static void unloadChunk(ClientLevel level, int chunkX, int minSectionY, int maxSectionY, int chunkZ) {
         String dimension = dimensionId(level);
+        List<SectionInvalidation> invalidations = new ArrayList<>();
         for (int y = minSectionY; y < maxSectionY; y++) {
             var key = new SpaceRendererSectionManager.SectionKey(dimension, chunkX, y, chunkZ);
-            SECTIONS.unload(key);
+            long revision = SECTIONS.currentRevision(key);
+            if (SECTIONS.unload(key) && revision > 0) {
+                invalidations.add(new SectionInvalidation(key, revision));
+            }
             UPLOADS.removeSection(key);
         }
-        queueGpu(() -> GPU_CACHE.invalidateChunk(dimension, chunkX, chunkZ));
+        queueGpu(() -> invalidations.forEach(invalidation ->
+                GPU_CACHE.invalidateSectionAtOrBefore(invalidation.key(), invalidation.revision())));
     }
 
     public static void clearWorld(ClientLevel level) {
         if (level == null) return;
         String dimension = dimensionId(level);
+        long revisionCutoff = SECTIONS.maxRevisionForDimension(dimension);
         SECTIONS.unloadDimension(dimension);
         UPLOADS.removeDimension(dimension);
         closeSortedIndexBuffers();
         long sequence = Math.max(1, FRAME_SEQUENCE.incrementAndGet());
         currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
         currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
-        queueGpu(() -> GPU_CACHE.clearDimension(dimension));
+        queueGpu(() -> GPU_CACHE.clearDimensionAtOrBefore(dimension, revisionCutoff));
     }
 
     public static void clearAll() {
+        long revisionCutoff = SECTIONS.maxRevision();
         SECTIONS.clearAll();
         UPLOADS.clear();
         if (RenderSystem.isOnRenderThread()) closeSortedIndexBuffers();
@@ -357,7 +367,7 @@ public final class SpaceRendererCaptureRuntime {
         long sequence = Math.max(1, FRAME_SEQUENCE.incrementAndGet());
         currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
         currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
-        queueGpu(GPU_CACHE::clear);
+        queueGpu(() -> GPU_CACHE.invalidateAllAtOrBefore(revisionCutoff));
     }
 
     public static void shutdown() {
@@ -374,6 +384,8 @@ public final class SpaceRendererCaptureRuntime {
         if (RenderSystem.isOnRenderThread()) action.run();
         else RenderSystem.queueFencedTask(action::run);
     }
+    private record SectionInvalidation(SpaceRendererSectionManager.SectionKey key, long revision) {}
+
     private static SpaceRendererSectionManager.SectionKey key(ClientLevel level, SectionPos pos) {
         return new SpaceRendererSectionManager.SectionKey(dimensionId(level), pos.x(), pos.y(), pos.z());
     }
