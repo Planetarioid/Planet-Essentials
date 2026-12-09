@@ -1,6 +1,6 @@
 # Space Renderer runtime validation
 
-This document is the manual test plan for the first live Space Renderer takeover. It is deliberately separate from the automated CI suite: unit tests and a successful JAR build do not prove that a graphics driver renders the scene correctly.
+This document is the manual test plan for the first live Space Renderer takeover and Prism fullscreen effects. It is deliberately separate from the automated CI suite: unit tests and a successful JAR build do not prove that a graphics driver renders the scene correctly.
 
 ## Build under test
 
@@ -51,6 +51,19 @@ Use the same locations and camera positions for baseline and experimental compar
 - [ ] Chunk load/unload while moving quickly and while teleporting.
 - [ ] Resource reload, world exit/re-entry, and normal client shutdown.
 
+### Anti-aliasing checks
+
+The built-in FXAA option is independent of the Prism shader-pack toggle. It is off by default and can be enabled from the Prism/graphics settings screen.
+
+- [ ] Compare the same block edges with FXAA off and on.
+- [ ] Check fences, leaves, diagonal model edges, and distant geometry.
+- [ ] Confirm pixel-art texture details remain acceptably crisp and are not excessively softened.
+- [ ] Confirm the HUD, crosshair, menus, and text are not filtered by the world pass.
+- [ ] Toggle FXAA while in a world and confirm the change takes effect without a resource reload.
+- [ ] Check frame-time and GPU impact at the same resolution and camera position.
+
+FXAA is a post-process approximation, not hardware MSAA. It smooths detected high-contrast edges in the world image and may soften some fine details. It does not add geometry samples or guarantee perfect anti-aliasing on every edge.
+
 A visually correct spawn view is not sufficient. Test multiple chunk boundaries, vertical angles, and changing world states.
 
 ## Stage 3: stability and resource lifecycle
@@ -71,7 +84,7 @@ Only benchmark after correctness and stability checks pass.
 
 1. Use the same world, location, camera path, render distance, resolution, and graphics settings.
 2. Warm up the world and shaders before recording.
-3. Capture multiple runs for vanilla and experimental mode.
+3. Capture multiple runs for vanilla, experimental Space Renderer, and FXAA on/off.
 4. Compare median and 1% low FPS, frame-time percentiles, stutter frequency, CPU usage, GPU usage, memory use, and chunk-loading behavior.
 5. Report each run, not only the best result. A higher average FPS with worse frame-time spikes is not automatically an improvement.
 
@@ -94,6 +107,7 @@ For every failure, capture:
 - Exact Planet Essentials commit and artifact filename.
 - Minecraft, Loader, Fabric API, Java, OS, GPU, and driver versions.
 - Whether the experimental JVM property was enabled.
+- Whether FXAA and Prism shader packs were enabled.
 - Other mods, resource packs, and shaders.
 - World/dimension and exact reproduction steps.
 - Expected behavior and observed behavior.
@@ -109,6 +123,7 @@ The experimental path is not ready to become the default until all of the follow
 
 - No missing or duplicated terrain across the supported native render groups.
 - Correct solid, cutout, translucent, fluid, fog, lighting, tint, and animated-texture behavior.
+- FXAA visibly improves edge quality without unacceptable texture softness or frame-time regression.
 - No reproducible crashes, stale GPU resources, or unbounded upload/cache growth.
 - Device replacement and shutdown paths behave correctly.
 - Compatibility limits are documented from actual tests.

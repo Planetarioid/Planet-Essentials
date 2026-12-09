@@ -9,6 +9,10 @@ import com.planetstudios.essentials.rendering.space.SpaceRendererCaptureRuntime;
 import com.planetstudios.essentials.rendering.space.SpaceRendererSectionUniformBufferRuntime;
 import com.planetstudios.essentials.rendering.space.SpaceRendererTerrainPipelines;
 import com.planetstudios.essentials.rendering.space.SpaceRendererVanillaPipelineCache;
+import com.planetstudios.essentials.rendering.shaders.client.PrismFrameStageRegistry;
+import com.planetstudios.essentials.rendering.shaders.client.PrismWorldPostProcessor;
+import com.planetstudios.essentials.rendering.shaders.client.ShaderPackResourceReloadListener;
+import com.planetstudios.essentials.rendering.shaders.client.ShaderPackRuntime;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainChunkLifecycleEvents;
 import com.planetstudios.essentials.textures.TextureAssetCatalog;
 import com.planetstudios.essentials.textures.TextureDecodeLimits;
@@ -52,8 +56,13 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
         // Register Space Renderer pipelines independently of Prism shader packs.
         SpaceRendererTerrainPipelines.initialize();
         SpaceRendererVanillaPipelineCache.initialize();
-        // Keep the section/GPU cache lifecycle synchronized with real client chunk events.
         PrismTerrainChunkLifecycleEvents.registerFabricEvents();
+
+        // Prism's built-in FXAA and optional shader-pack graph share the fullscreen executor.
+        PrismFrameStageRegistry.registerFabricEvents();
+        PrismWorldPostProcessor.register();
+        ShaderPackResourceReloadListener.register();
+        ShaderPackRuntime.reload(Minecraft.getInstance().getResourceManager());
 
         OPEN_PLANET_MENU = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.planet_essentials.open_menu", InputConstants.Type.KEYSYM,
@@ -64,6 +73,8 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> record(DiagnosticEventType.CLIENT_STARTED));
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             record(DiagnosticEventType.CLIENT_STOPPING);
+            PrismWorldPostProcessor.shutdown();
+            ShaderPackRuntime.shutdown();
             SpaceRendererCaptureRuntime.shutdown();
             RenderSystem.queueFencedTask(SpaceRendererSectionUniformBufferRuntime::shutdown);
             TextureGpuRegistrar.shutdown(client);
