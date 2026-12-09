@@ -56,7 +56,7 @@ public final class SpaceRendererGpuStorage implements AutoCloseable {
                 throw new IllegalStateException("Shared terrain allocation is not vertex aligned");
             }
             ByteBuffer staging = ByteBuffer.allocateDirect(data.byteSize());
-            staging.put(data.bytes()).flip();
+            staging.put(data.readOnlyBuffer()).flip();
             CommandEncoder encoder = device.createCommandEncoder();
             GpuBufferSlice target = vertexBuffer.slice(allocation.offsetBytes(), data.byteSize());
             encoder.writeToBuffer(target, staging);

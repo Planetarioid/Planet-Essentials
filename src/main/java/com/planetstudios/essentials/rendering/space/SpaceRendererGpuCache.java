@@ -20,9 +20,11 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
     private SpaceRendererGpuStorage storage;
     private boolean closed;
     public SpaceRendererGpuCache() { this(DEFAULT_MAX_BYTES); }
+    private static final long MIN_MESH_BYTES = 4L * com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainVertexLayout.STRIDE;
+
     public SpaceRendererGpuCache(long maxBytes) {
-        if (maxBytes < 36L || maxBytes > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("GPU cache budget must fit at least one terrain vertex and one GPU buffer");
+        if (maxBytes < MIN_MESH_BYTES || maxBytes > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("GPU cache budget must fit at least one complete terrain quad and one GPU buffer");
         }
         this.maxBytes = maxBytes;
     }

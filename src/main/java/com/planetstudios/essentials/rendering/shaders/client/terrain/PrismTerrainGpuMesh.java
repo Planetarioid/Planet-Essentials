@@ -50,7 +50,7 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
         }
         PrismTerrainVertexLayout.minecraftVertexFormat();
         ByteBuffer staging=ByteBuffer.allocateDirect(data.byteSize());
-        staging.put(data.bytes()).flip();
+        staging.put(data.readOnlyBuffer()).flip();
         GpuBuffer buffer=device.createBuffer(
                 () -> "Planet Prism terrain section " + data.sectionX()+","+data.sectionY()+","+data.sectionZ(),
                 GpuBuffer.USAGE_VERTEX, staging);
