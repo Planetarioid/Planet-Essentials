@@ -158,6 +158,6 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 ### Client utilities and organization
 - [~] Planet Command Center with searchable screen navigation and quick toggles for FPS HUD, combo counter, and performance monitoring; in-game interaction validation remains pending
 - [~] Screenshot manager with local browsing, filename search, newest/oldest/name sorting, and open-file/open-folder actions; image preview and organization remain planned
-- [ ] Resource-pack manager with search, sorting, and preview where possible
+- [~] Resource-pack manager with search, name/active-first/ID sorting, classic priority management, and per-pack texture/sound/animation filters; in-app preview remains planned
 - [ ] Waypoint manager and world information, respecting server authority and information legitimately available to the client
 - [ ] Configurable item tooltip enhan…

@@ -19,6 +19,7 @@ import java.util.Locale;
 /** Classic vanilla priority manager plus searchable per-pack texture, sound and animation filtering. */
 public final class ResourcePackSettingsScreen extends Screen {
     private static final int PAGE_SIZE = 5;
+    private SortMode sortMode = SortMode.NAME;
     private final Screen parent;
     private EditBox search;
     private List<Pack> matches = List.of();
@@ -38,6 +39,12 @@ public final class ResourcePackSettingsScreen extends Screen {
         search.setMaxLength(100);
         search.setResponder(value -> { page = 0; rebuildRows(); });
         addRenderableWidget(search);
+        addRenderableWidget(Button.builder(sortLabel(), button -> {
+            sortMode = sortMode.next();
+            page = 0;
+            rebuildRows();
+            button.setMessage(sortLabel());
+        }).bounds(width / 2 + 184, 42, 96, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("CLASSIC PRIORITY MANAGER"), button -> {
             minecraft.setScreen(new PackSelectionScreen(
@@ -72,12 +79,21 @@ public final class ResourcePackSettingsScreen extends Screen {
     private void rebuildRows() {
         var repository = minecraft.getResourcePackRepository();
         String query = search == null ? "" : search.getValue().trim().toLowerCase(Locale.ROOT);
+        Comparator<Pack> byName = Comparator.comparing(
+                pack -> pack.getTitle().getString().toLowerCase(Locale.ROOT));
+        Comparator<Pack> comparator = switch (sortMode) {
+            case NAME -> byName;
+            case ACTIVE_FIRST -> Comparator.comparing(
+                    (Pack pack) -> repository.getSelectedIds().contains(pack.getId()))
+                    .reversed().thenComparing(byName);
+            case ID -> Comparator.comparing(Pack::getId, String.CASE_INSENSITIVE_ORDER);
+        };
         matches = repository.getAvailablePacks().stream()
                 .filter(pack -> !pack.isRequired())
                 .filter(pack -> query.isEmpty()
                         || pack.getId().toLowerCase(Locale.ROOT).contains(query)
                         || pack.getTitle().getString().toLowerCase(Locale.ROOT).contains(query))
-                .sorted(Comparator.comparing(pack -> pack.getTitle().getString().toLowerCase(Locale.ROOT)))
+                .sorted(comparator)
                 .toList();
 
         for (AbstractWidget widget : rows) removeWidget(widget);
@@ -98,6 +114,20 @@ public final class ResourcePackSettingsScreen extends Screen {
                     () -> config.animations = !config.animations);
             y += 54;
         }
+    }
+
+    private Component sortLabel() {
+        return Component.literal("SORT: " + sortMode.label);
+    }
+
+    private enum SortMode {
+        NAME("NAME"),
+        ACTIVE_FIRST("ACTIVE"),
+        ID("ID");
+
+        private final String label;
+        SortMode(String label) { this.label = label; }
+        private SortMode next() { return values()[(ordinal() + 1) % values().length]; }
     }
 
     private void addToggle(String packId, String label, int x, int y, int width, Runnable toggle) {
@@ -132,7 +162,8 @@ public final class ResourcePackSettingsScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 18, 0xFFF4FAFF);
-        graphics.drawCenteredString(font, matches.size() + " packs found  •  Classic priority is managed by Minecraft",
+        graphics.drawCenteredString(font, matches.size() + " packs found  •  Sort: " + sortMode.label
+                        + "  •  Classic priority is managed by Minecraft",
                 width / 2, 94, 0xFF8FAFC8);
 
         int start = page * PAGE_SIZE;
