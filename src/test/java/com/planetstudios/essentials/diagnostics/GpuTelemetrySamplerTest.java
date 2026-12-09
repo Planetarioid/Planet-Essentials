@@ -26,7 +26,7 @@ class GpuTelemetrySamplerTest {
         String row = "NVIDIA GeForce RTX 5070 Ti, 67, 61, 8123, 16303";
         assertFalse(GpuTelemetrySampler.fromCsv(row, "Intel UHD Graphics").available());
 
-        String duplicates = row + "\\n" + row;
+        String duplicates = row + System.lineSeparator() + row;
         assertFalse(GpuTelemetrySampler.fromCsv(
                 duplicates, "NVIDIA GeForce RTX 5070 Ti").available());
     }

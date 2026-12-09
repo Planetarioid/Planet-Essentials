@@ -28,7 +28,7 @@ class DiagnosticsExporterTest {
         assertTrue(output.startsWith(temp.resolve("planet-essentials").resolve("exports")));
 
         JsonObject json = JsonParser.parseString(Files.readString(output)).getAsJsonObject();
-        assertEquals(6, json.get("schemaVersion").getAsInt());
+        assertEquals(7, json.get("schemaVersion").getAsInt());
         assertEquals("space-client-benchmark", json.get("exportType").getAsString());
         assertEquals(1, json.getAsJsonArray("performanceSamples").size());
         JsonObject exportedSample = json.getAsJsonArray("performanceSamples").get(0).getAsJsonObject();
@@ -44,6 +44,14 @@ class DiagnosticsExporterTest {
         assertFalse(exportedSample.get("systemCpuAvailable").getAsBoolean());
         assertEquals(-1, exportedSample.get("networkLatencyMillis").getAsInt());
         assertFalse(exportedSample.get("networkLatencyAvailable").getAsBoolean());
+        assertEquals("unavailable", exportedSample.get("gpuName").getAsString());
+        assertEquals(-1.0, exportedSample.get("gpuUtilization").getAsDouble());
+        assertFalse(exportedSample.get("gpuUtilizationAvailable").getAsBoolean());
+        assertEquals(-1, exportedSample.get("gpuTemperatureCelsius").getAsInt());
+        assertFalse(exportedSample.get("gpuTemperatureAvailable").getAsBoolean());
+        assertEquals(-1L, exportedSample.get("usedGpuMemoryBytes").getAsLong());
+        assertEquals(-1L, exportedSample.get("totalGpuMemoryBytes").getAsLong());
+        assertFalse(exportedSample.get("gpuMemoryAvailable").getAsBoolean());
         assertEquals("SLOW_CLIENT_TICK", json.getAsJsonArray("events").get(0)
                 .getAsJsonObject().get("type").getAsString());
         assertEquals(73, json.getAsJsonArray("events").get(0)
