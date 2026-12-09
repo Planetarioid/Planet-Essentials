@@ -20,13 +20,15 @@ import java.util.Objects;
  * never once per render group.</p>
  */
 public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
-    public static final int DEFAULT_MAX_SECTIONS_PER_FRAME = 4096;
+    public static final int DEFAULT_MAX_SECTIONS_PER_FRAME = 16384;
 
     private final int maxSectionsPerFrame;
     private final int stride;
     private final MappableRingBuffer ring;
     private int nextSection;
     private long frameSequence;
+    private int uploadStartSection = -1;
+    private int uploadSectionCount;
     private boolean frameOpen;
     private GpuBuffer.MappedView mappedView;
     private ByteBuffer mappedData;
@@ -92,14 +94,25 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
         return maximum - used;
     }
 
-    /** Maps the selected ring buffer once so all section origins can be packed in one upload phase. */
-    public void beginUpload() {
+    /**
+     * Maps only this group's contiguous section range. Earlier groups in the
+     * same frame may already be in flight, so their uniform slices are never
+     * included in a later group's writable mapping.
+     */
+    public void beginUpload(int sectionCount) {
         RenderSystem.assertOnRenderThread();
         ensureFrameOpen();
         if (mappedView != null) throw new IllegalStateException("Space Renderer uniform upload is already mapped");
+        if (sectionCount <= 0 || sectionCount > remainingCapacity(maxSectionsPerFrame, nextSection)) {
+            throw new IllegalArgumentException("Space Renderer uniform upload range exceeds frame capacity");
+        }
+        uploadStartSection = nextSection;
+        uploadSectionCount = sectionCount;
+        int offset = Math.multiplyExact(uploadStartSection, stride);
+        int byteSize = Math.multiplyExact(uploadSectionCount, stride);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         mappedView = encoder.mapBuffer(
-                ring.currentBuffer().slice(0, capacityBytes()), false, true);
+                ring.currentBuffer().slice(offset, byteSize), false, true);
         mappedData = mappedView.data().order(ByteOrder.nativeOrder());
     }
 
@@ -112,6 +125,8 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
         retiring.close();
         mappedView = null;
         mappedData = null;
+        uploadStartSection = -1;
+        uploadSectionCount = 0;
     }
 
     /**
@@ -129,11 +144,16 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
         if (mappedData == null) {
             throw new IllegalStateException("Space Renderer uniform upload phase has not started");
         }
-        int offset = Math.multiplyExact(nextSection, stride);
-        SpaceRendererSectionUniformData.write(mappedData, offset,
+        int localSection = nextSection - uploadStartSection;
+        if (localSection < 0 || localSection >= uploadSectionCount) {
+            throw new IllegalStateException("Section uniform upload exceeded the mapped group range");
+        }
+        int localOffset = Math.multiplyExact(localSection, stride);
+        int globalOffset = Math.multiplyExact(nextSection, stride);
+        SpaceRendererSectionUniformData.write(mappedData, localOffset,
                 sectionX, sectionY, sectionZ, cameraX, cameraY, cameraZ);
         GpuBufferSlice destination = ring.currentBuffer().slice(
-                offset, SpaceRendererSectionUniformData.BYTE_SIZE);
+                globalOffset, SpaceRendererSectionUniformData.BYTE_SIZE);
         nextSection++;
         return destination;
     }

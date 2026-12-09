@@ -261,7 +261,7 @@ public final class SpaceRendererDrawExecutor {
         sectionUniforms.beginGroup(plan.frameSequence());
         try {
             Map<SpaceRendererDrawPlan.DrawCommand, GpuBufferSlice> uniformSlices = new IdentityHashMap<>();
-            sectionUniforms.beginUpload();
+            sectionUniforms.beginUpload(plan.drawCount());
             for (SpaceRendererDrawPlan.Batch batch : plan.batches()) {
                 for (SpaceRendererDrawPlan.DrawCommand command : batch.draws()) {
                     var section = command.draw().input().section();

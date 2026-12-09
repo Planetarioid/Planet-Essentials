@@ -22,6 +22,11 @@ class SpaceRendererSectionUniformBufferTest {
     }
 
     @Test
+    void defaultCapacitySupportsHighSectionCounts() {
+        assertEquals(16384, SpaceRendererSectionUniformBuffer.DEFAULT_MAX_SECTIONS_PER_FRAME);
+    }
+
+    @Test
     void rejectsInvalidUsedSectionCount() {
         assertThrows(IllegalArgumentException.class,
                 () -> SpaceRendererSectionUniformBuffer.remainingCapacity(4, 5));
