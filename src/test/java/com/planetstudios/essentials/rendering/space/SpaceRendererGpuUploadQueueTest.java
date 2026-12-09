@@ -39,6 +39,27 @@ class SpaceRendererGpuUploadQueueTest {
                 batch.stream().map(SpaceRendererGpuUploadQueue.UploadRequest::payload).toList());
     }
 
+    @Test void peekRetainsRequestsUntilTheyAreAcknowledged() {
+        var queue = new SpaceRendererGpuUploadQueue<String>(4, 200);
+        assertTrue(queue.offer(token(0), "material", "mesh", 20));
+        var peeked = queue.peekBatch(1, 100);
+        assertEquals(1, queue.size());
+        assertEquals(20, queue.queuedBytes());
+        assertTrue(queue.acknowledge(peeked.get(0)));
+        assertEquals(0, queue.size());
+        assertEquals(0, queue.queuedBytes());
+    }
+
+    @Test void acknowledgingAnOldPeekCannotRemoveANewerReplacement() {
+        var queue = new SpaceRendererGpuUploadQueue<String>(4, 200);
+        assertTrue(queue.offer(token(0), "material", "old", 20));
+        var old = queue.peekBatch(1, 100).get(0);
+        assertTrue(queue.offer(token(0), "material", "new", 30));
+        assertFalse(queue.acknowledge(old));
+        assertEquals("new", queue.peekBatch(1, 100).get(0).payload());
+        assertEquals(30, queue.queuedBytes());
+    }
+
     @Test void allowsOneOversizedHeadRequestSoItCannotStarve() {
         var queue = new SpaceRendererGpuUploadQueue<String>(4, 200);
         assertTrue(queue.offer(token(0), "large", "large", 120));

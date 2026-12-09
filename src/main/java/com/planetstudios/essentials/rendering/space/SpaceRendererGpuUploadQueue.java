@@ -38,8 +38,17 @@ public final class SpaceRendererGpuUploadQueue<T> {
         return true;
     }
 
+    /** Returns a bounded FIFO batch without removing it from the queue. */
+    public synchronized List<UploadRequest<T>> peekBatch(int maxRequests, long maxBytes) {
+        return collectBatch(maxRequests, maxBytes, false);
+    }
+
     /** Removes a bounded FIFO batch for consumption on the render thread. */
     public synchronized List<UploadRequest<T>> pollBatch(int maxRequests, long maxBytes) {
+        return collectBatch(maxRequests, maxBytes, true);
+    }
+
+    private List<UploadRequest<T>> collectBatch(int maxRequests, long maxBytes, boolean remove) {
         if (maxRequests < 0 || maxBytes < 0) throw new IllegalArgumentException("Batch limits must not be negative");
         if (maxRequests == 0 || maxBytes == 0 || pending.isEmpty()) return List.of();
         List<UploadRequest<T>> batch = new ArrayList<>();
@@ -53,16 +62,30 @@ public final class SpaceRendererGpuUploadQueue<T> {
                 if (batch.isEmpty()) {
                     batch.add(request);
                     bytes += request.byteSize();
-                    iterator.remove();
+                    if (remove) iterator.remove();
                 }
                 break;
             }
             batch.add(request);
             bytes += request.byteSize();
-            iterator.remove();
+            if (remove) iterator.remove();
         }
-        queuedBytes -= bytes;
+        if (remove) queuedBytes -= bytes;
         return List.copyOf(batch);
+    }
+
+    /**
+     * Acknowledges only the exact request returned by peekBatch. If a newer
+     * request replaced the same section/material key meanwhile, it is retained.
+     */
+    public synchronized boolean acknowledge(UploadRequest<T> request) {
+        Objects.requireNonNull(request, "request");
+        UploadKey key = new UploadKey(request.token().key(), request.materialId());
+        UploadRequest<T> current = pending.get(key);
+        if (current != request) return false;
+        pending.remove(key);
+        queuedBytes -= request.byteSize();
+        return true;
     }
 
     public synchronized int removeSection(SpaceRendererSectionManager.SectionKey section) {

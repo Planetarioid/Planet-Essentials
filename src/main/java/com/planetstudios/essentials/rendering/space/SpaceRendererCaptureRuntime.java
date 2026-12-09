@@ -160,24 +160,28 @@ public final class SpaceRendererCaptureRuntime {
         RenderSystem.assertOnRenderThread();
         if (!isCaptureEnabled()) return 0;
         int uploaded = 0;
-        for (var request : drainUploadBatch(maxRequests, maxBytes)) {
-            if (!SECTIONS.isCurrent(request.token())) continue;
+        for (var request : UPLOADS.peekBatch(maxRequests, maxBytes)) {
+            if (!SECTIONS.isCurrent(request.token())) {
+                UPLOADS.acknowledge(request);
+                continue;
+            }
             try {
                 if (GPU_CACHE.upload(device, request.token(), request.payload())) {
+                    UPLOADS.acknowledge(request);
                     uploaded++;
-                } else if (request.payload().source().byteSize() <= GPU_CACHE.maxBytes()) {
-                    // GPU arena pressure is transient: the cache retires an LRU
-                    // mesh behind a fence and this request is retried next frame.
-                    if (!UPLOADS.offer(request.token(), request.materialId(),
-                            request.payload(), request.byteSize())) {
-                        REJECTED_UPLOADS.incrementAndGet();
-                    }
-                } else {
+                } else if (request.payload().source().byteSize() > GPU_CACHE.maxBytes()) {
+                    UPLOADS.acknowledge(request);
                     REJECTED_UPLOADS.incrementAndGet();
+                } else {
+                    // GPU arena pressure is transient. Keep the request in the
+                    // queue while the evicted LRU region retires behind its fence.
+                    break;
                 }
             } catch (RuntimeException failure) {
+                UPLOADS.acknowledge(request);
                 FAILED_GPU_UPLOADS.incrementAndGet();
-                PlanetEssentials.LOGGER.warn("Space Renderer GPU upload failed for {}", request.token().key(), failure);
+                PlanetEssentials.LOGGER.warn("Space Renderer GPU upload failed for {}",
+                        request.token().key(), failure);
             }
         }
         return uploaded;
