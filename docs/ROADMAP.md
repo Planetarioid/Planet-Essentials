@@ -159,5 +159,6 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [~] Planet Command Center with searchable screen navigation and quick toggles for FPS HUD, combo counter, and performance monitoring; in-game interaction validation remains pending
 - [~] Screenshot manager with local browsing, filename search, newest/oldest/name sorting, and open-file/open-folder actions; image preview and organization remain planned
 - [~] Resource-pack manager with search, name/active-first/ID sorting, classic priority management, and per-pack texture/sound/animation filters; in-app preview remains planned
-- [~] Local waypoint manager with named coordinates, dimension labels, and same-dimension distance; map markers and expanded world information remain planned
+- [~] Local waypoint manager with named coordinates, dimension labels, and same-dimension distance; map markers remain planned
+- [x] Read-only world information screen for dimension, player coordinates, chunk position, facing, in-game time, and server label
 - [ ] Configurable item tooltip enhan…
