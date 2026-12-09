@@ -49,6 +49,9 @@ public final class EssentialsScreen extends Screen {
         addCard("RESOURCE PACKS", "Classic order + advanced asset filters",
                 contentLeft + cardWidth + gap, top + 248, cardWidth,
                 () -> minecraft.setScreen(new ResourcePackSettingsScreen(this)));
+        addCard("COMMAND CENTER", "Search features and quick actions",
+                contentLeft, top + 310, contentWidth,
+                () -> minecraft.setScreen(new CommandCenterScreen(this)));
     }
 
     private void addCard(String title, String subtitle, int x, int y, int cardWidth, Runnable action) {
