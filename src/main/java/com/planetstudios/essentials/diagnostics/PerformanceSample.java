@@ -30,7 +30,16 @@ public record PerformanceSample(Instant timestamp, int framesPerSecond,
     /** Source-compatible constructor for callers that only have JVM heap data. */
     public PerformanceSample(Instant timestamp, int framesPerSecond,
                              long usedHeapBytes, long maxHeapBytes) {
-        this(timestamp, framesPerSecond, usedHeapBytes, maxHeapBytes, -1L, -1L, -1.0, -1.0);
+        this(timestamp, framesPerSecond, usedHeapBytes, maxHeapBytes, -1L, -1L, -1.0, -1.0, -1);
+    }
+
+    /** Source-compatible constructor for callers that already provide CPU telemetry. */
+    public PerformanceSample(Instant timestamp, int framesPerSecond,
+                             long usedHeapBytes, long maxHeapBytes,
+                             long usedSystemMemoryBytes, long totalSystemMemoryBytes,
+                             double processCpuLoad, double systemCpuLoad) {
+        this(timestamp, framesPerSecond, usedHeapBytes, maxHeapBytes,
+                usedSystemMemoryBytes, totalSystemMemoryBytes, processCpuLoad, systemCpuLoad, -1);
     }
 
     /** Source-compatible constructor for callers that also have system RAM data. */
