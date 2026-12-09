@@ -220,9 +220,9 @@ public final class SpaceRendererDrawExecutor {
     }
 
     /**
-     * Submits every draw in a complete immutable plan. The uniform arena is
-     * rotated in a finally block after all attempted submissions, including
-     * partial failures, so its next frame never overwrites an in-flight buffer.
+     * Submits every draw in a complete immutable plan. The uniform arena shares
+     * one ring slot across all native groups with the same frame sequence and
+     * rotates only when the next frame begins.
      */
     public static SubmissionResult submit(RenderPass pass,
             SpaceRendererDrawPlan plan,
@@ -258,7 +258,7 @@ public final class SpaceRendererDrawExecutor {
         validatePlanBeforeSubmission(plan, sectionUniforms, cameraX, cameraY, cameraZ);
 
         int submitted = 0;
-        sectionUniforms.beginFrame();
+        sectionUniforms.beginGroup(plan.frameSequence());
         try {
             Map<SpaceRendererDrawPlan.DrawCommand, GpuBufferSlice> uniformSlices = new IdentityHashMap<>();
             sectionUniforms.beginUpload();
@@ -334,7 +334,7 @@ public final class SpaceRendererDrawExecutor {
             }
             return new SubmissionResult(plan.frameSequence(), submitted);
         } finally {
-            sectionUniforms.endFrame();
+            sectionUniforms.endGroup();
         }
     }
 
@@ -345,7 +345,7 @@ public final class SpaceRendererDrawExecutor {
         if (!Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)) {
             throw new IllegalArgumentException("Camera coordinates must be finite");
         }
-        validatePlanResources(plan, sectionUniforms.maxSectionsPerFrame());
+        validatePlanResources(plan, sectionUniforms.remainingSectionsInFrame(plan.frameSequence()));
     }
 
     static void validatePlanResources(SpaceRendererDrawPlan plan, int maxSectionsPerFrame) {

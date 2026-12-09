@@ -15,6 +15,21 @@ class SpaceRendererSectionUniformBufferTest {
     }
 
     @Test
+    void tracksRemainingCapacityAcrossRenderGroupsInOneFrame() {
+        assertEquals(4, SpaceRendererSectionUniformBuffer.remainingCapacity(4, 0));
+        assertEquals(2, SpaceRendererSectionUniformBuffer.remainingCapacity(4, 2));
+        assertEquals(0, SpaceRendererSectionUniformBuffer.remainingCapacity(4, 4));
+    }
+
+    @Test
+    void rejectsInvalidUsedSectionCount() {
+        assertThrows(IllegalArgumentException.class,
+                () -> SpaceRendererSectionUniformBuffer.remainingCapacity(4, 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> SpaceRendererSectionUniformBuffer.remainingCapacity(4, -1));
+    }
+
+    @Test
     void rejectsInvalidAlignment() {
         assertThrows(IllegalArgumentException.class,
                 () -> SpaceRendererSectionUniformBuffer.alignedStride(0));

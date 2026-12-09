@@ -12,11 +12,12 @@ import java.nio.ByteOrder;
 import java.util.Objects;
 
 /**
- * Frame-scoped, triple-buffered GPU storage for Space Renderer section uniforms.
+ * Frame-scoped, triple-buffered GPU storage shared by all native render groups in a frame.
  *
  * <p>Each section receives an aligned 16-byte std140 slice. One mapped upload
  * phase fills all slices for a native render group, then closes before any draw
- * reads the buffer. The ring rotates only after the frame's draws are submitted.</p>
+ * reads the buffer. The ring rotates once when the next frame sequence begins,
+ * never once per render group.</p>
  */
 public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
     public static final int DEFAULT_MAX_SECTIONS_PER_FRAME = 4096;
@@ -25,6 +26,7 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
     private final int stride;
     private final MappableRingBuffer ring;
     private int nextSection;
+    private long frameSequence;
     private boolean frameOpen;
     private GpuBuffer.MappedView mappedView;
     private ByteBuffer mappedData;
@@ -48,14 +50,46 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
                 capacityBytes);
     }
 
-    /** Starts allocation within the ring buffer selected by the previous endFrame call. */
-    public void beginFrame() {
+    /**
+     * Starts one native render group. Groups with the same frame sequence share
+     * the same ring slot and continue allocating section slices after prior groups.
+     */
+    public void beginGroup(long requestedFrameSequence) {
         RenderSystem.assertOnRenderThread();
         ensureOpen();
-        if (frameOpen) throw new IllegalStateException("Space Renderer uniform frame is already open");
+        if (requestedFrameSequence <= 0) {
+            throw new IllegalArgumentException("Space Renderer frame sequence must be positive");
+        }
+        if (frameOpen) throw new IllegalStateException("Space Renderer uniform group is already open");
         if (mappedView != null) throw new IllegalStateException("Space Renderer uniform upload is still mapped");
-        nextSection = 0;
+        if (requestedFrameSequence < frameSequence) {
+            throw new IllegalArgumentException("Space Renderer frame sequence moved backwards");
+        }
+        if (requestedFrameSequence > frameSequence) {
+            if (frameSequence > 0) ring.rotate();
+            frameSequence = requestedFrameSequence;
+            nextSection = 0;
+        }
         frameOpen = true;
+    }
+
+    /** Remaining section slices available to a native group in the requested frame. */
+    public int remainingSectionsInFrame(long requestedFrameSequence) {
+        RenderSystem.assertOnRenderThread();
+        ensureOpen();
+        if (requestedFrameSequence <= 0) {
+            throw new IllegalArgumentException("Space Renderer frame sequence must be positive");
+        }
+        if (requestedFrameSequence < frameSequence) return 0;
+        int used = requestedFrameSequence == frameSequence ? nextSection : 0;
+        return remainingCapacity(maxSectionsPerFrame, used);
+    }
+
+    static int remainingCapacity(int maximum, int used) {
+        if (maximum <= 0 || used < 0 || used > maximum) {
+            throw new IllegalArgumentException("Invalid Space Renderer section uniform capacity");
+        }
+        return maximum - used;
     }
 
     /** Maps the selected ring buffer once so all section origins can be packed in one upload phase. */
@@ -112,14 +146,13 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
     }
 
     /**
-     * Ends this frame and rotates to a fence-protected buffer for the next frame.
-     * Call only after all render passes using this frame's slices have been submitted.
+     * Ends this native group. The ring remains selected for later groups in the
+     * same frame and rotates only when beginGroup observes a new frame sequence.
      */
-    public void endFrame() {
+    public void endGroup() {
         RenderSystem.assertOnRenderThread();
         ensureFrameOpen();
         if (mappedView != null) endUpload();
-        ring.rotate();
         frameOpen = false;
     }
 

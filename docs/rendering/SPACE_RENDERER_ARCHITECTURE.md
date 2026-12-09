@@ -10,7 +10,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 - Conservative visibility traversal with safe frustum fallback.
 - GPU mesh ownership/cache, bounded upload handoff, render-thread uploads, fenced retirement, and explicit cache invalidation when Minecraft replaces its GPU device.
 - Immutable visible-frame capture, native render-group draw plans, material-aware batching, and camera-sorted translucent indices packed into one frame-owned GPU buffer rather than one allocation per draw.
-- Native terrain shader pipelines, section-uniform uploads, and a draw executor. Captured default uniforms are rebound by pipeline contract: Space Renderer requests only the `Projection` and `Fog` blocks its shader imports, rather than blindly binding every vanilla default block.
+- Native terrain shader pipelines, one mapped section-uniform upload phase per group, a frame-sequence-shared uniform ring, and a draw executor. Captured default uniforms are rebound by pipeline contract: Space Renderer requests only the `Projection` and `Fog` blocks its shader imports, rather than blindly binding every vanilla default block.
 - Native 1.21.11 fog uniform integration and spherical/cylindrical fog evaluation in the Space Renderer terrain shaders; runtime visual parity still requires in-game verification.
 - Vanilla render-group snapshots for attachments, atlas/lightmap, default uniforms, per-layer pipelines, explicit color/depth clear options, and viewport/scissor state revalidation at submission.
 - Per-layer pipeline variants clone vanilla depth, blend, culling, write masks, polygon mode, logic ops, and polygon offset while retaining Space Renderer shader sources and vertex layout; parity diagnostics still verify the resulting state.
@@ -51,7 +51,7 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 | Vanilla-compiled lighting, AO, biome tint and fluid geometry | Captured from vanilla mesh; runtime parity pending |
 | Visibility graph and conservative fallback | Implemented, CI passed |
 | GPU cache, upload queue and fenced retirement | Implemented, CI passed |
-| Native terrain pipelines and section uniforms | Implemented, CI passed |
+| Native terrain pipelines and frame-shared section uniforms | Implemented, CI passed |
 | Shader-side vanilla fog integration | Implemented, CI passed; runtime visual parity pending |
 | Frame snapshots and native group draw plans | Implemented, CI passed |
 | Draw executor and captured-state group submission | Implemented, CI passed |
