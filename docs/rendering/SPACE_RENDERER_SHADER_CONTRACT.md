@@ -83,8 +83,12 @@ when Prism shader packs are enabled, without duplicating Space Renderer work.
 Uploads are advanced only from the render-thread chunk-render preparation hook,
 with one bounded per-frame budget.
 
+The replacement boundary is limited to native terrain section render groups.
+Block-entity rendering, block-damage overlays, outlines, and other separate
+Minecraft render passes remain vanilla-owned and must be confirmed unaffected.
+
 The experimental path is not release-ready until runtime validation confirms
-fog, overlays, special render paths, translucent/tripwire ordering, resource
-reloads, mod compatibility, GPU lifecycle, and performance. CI proves Java
-compilation, unit tests, and JAR packaging only. It does not prove GPU output,
-visual parity, or performance on a real driver.
+fog, translucent/tripwire ordering, resource reloads, mod compatibility, GPU
+lifecycle, and performance. CI proves Java compilation, unit tests, and JAR
+packaging only. It does not prove GPU output, visual parity, or performance on
+a real driver.

@@ -311,7 +311,7 @@ public final class SpaceRendererCaptureRuntime {
         if (sorted.isEmpty() || sorted.size() > MAX_SORTED_INDEX_DRAWS_PER_FRAME) return;
         long requiredBytes = 0;
         for (var draw : sorted) {
-            requiredBytes += (long) draw.indices().length * Short.BYTES;
+            requiredBytes += (long) draw.indexCount() * Short.BYTES;
             if (requiredBytes > MAX_SORTED_INDEX_BYTES_PER_FRAME) return;
         }
         sortedIndexOwnerDevice = device;

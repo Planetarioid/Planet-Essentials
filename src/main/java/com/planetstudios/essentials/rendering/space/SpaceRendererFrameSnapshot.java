@@ -4,6 +4,7 @@ import com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainGpuMesh;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -138,6 +139,11 @@ public final class SpaceRendererFrameSnapshot {
             }
         }
         @Override public short[] indices() { return indices.clone(); }
+        public int indexCount() { return indices.length; }
+        void writeIndicesTo(ByteBuffer destination) {
+            Objects.requireNonNull(destination, "destination");
+            for (short index : indices) destination.putShort(index);
+        }
     }
 
     public record Draw(DrawInput input, PrismTerrainGpuMesh mesh) {

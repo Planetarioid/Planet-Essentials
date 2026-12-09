@@ -39,20 +39,15 @@ public final class SpaceRendererSortedIndexBuffer implements AutoCloseable {
         Objects.requireNonNull(sortedDraws, "sortedDraws");
         if (sortedDraws.isEmpty()) return List.of();
 
-        List<short[]> indexArrays = new ArrayList<>(sortedDraws.size());
         List<Integer> counts = new ArrayList<>(sortedDraws.size());
         for (var sorted : sortedDraws) {
-            short[] indices = Objects.requireNonNull(sorted, "sorted draw").indices();
-            indexArrays.add(indices);
-            counts.add(indices.length);
+            counts.add(Objects.requireNonNull(sorted, "sorted draw").indexCount());
         }
         List<IndexRange> ranges = layoutIndexCounts(counts);
         long totalBytes = ranges.stream().mapToLong(IndexRange::byteSize).sum();
         int capacity = Math.toIntExact(totalBytes);
         ByteBuffer bytes = ByteBuffer.allocateDirect(capacity).order(ByteOrder.LITTLE_ENDIAN);
-        for (short[] indices : indexArrays) {
-            for (short index : indices) bytes.putShort(index);
-        }
+        for (var sorted : sortedDraws) sorted.writeIndicesTo(bytes);
         bytes.flip();
 
         GpuBuffer buffer = device.createBuffer(
