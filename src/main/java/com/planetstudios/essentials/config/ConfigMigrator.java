@@ -3,7 +3,7 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 /** Explicit, forward-only configuration schema migrations. */
 public final class ConfigMigrator {
- public static final int CURRENT_SCHEMA=11;
+ public static final int CURRENT_SCHEMA=12;
  private ConfigMigrator() {}
  public static JsonObject migrate(JsonObject json)throws IOException{
   JsonObject migrated=json.deepCopy(); int version;
@@ -48,7 +48,12 @@ public final class ConfigMigrator {
   }
   if(version<11){
    if(!migrated.has("smartChunkSchedulerEnabled"))migrated.addProperty("smartChunkSchedulerEnabled",true);
-   migrated.addProperty("schemaVersion",11);
+   migrated.addProperty("schemaVersion",11);version=11;
+  }
+  if(version<12){
+   if(!migrated.has("waypoints")||migrated.get("waypoints").isJsonNull())
+    migrated.add("waypoints",new JsonObject());
+   migrated.addProperty("schemaVersion",12);
   }
   return migrated;
  }

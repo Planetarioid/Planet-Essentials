@@ -21,6 +21,7 @@ public final class EssentialsConfig {
  public Map<String,String> serverProfileMappings=new TreeMap<>();
  public String performancePreset="balanced";
  public Map<String,ResourcePackCategoryConfig> resourcePackCategoryOverrides=new TreeMap<>();
+ public Map<String,Waypoint> waypoints=new TreeMap<>();
  public boolean smartChunkSchedulerEnabled=true;
  public Map<String,String> featurePriorityOverrides=new TreeMap<>();
  public void validate(){
@@ -55,6 +56,14 @@ public final class EssentialsConfig {
    }
   });
   resourcePackCategoryOverrides=validPackOverrides;
+  if(waypoints==null) waypoints=new TreeMap<>();
+  Map<String,Waypoint> validWaypoints=new TreeMap<>();
+  waypoints.forEach((name,waypoint)->{
+   if(name!=null&&name.matches("[A-Za-z0-9 _-]{1,32}")&&waypoint!=null){
+    waypoint.validate();validWaypoints.put(name,waypoint);
+   }
+  });
+  waypoints=validWaypoints;
   if(featurePriorityOverrides==null) featurePriorityOverrides=new TreeMap<>();
   Map<String,String> valid=new TreeMap<>();
   featurePriorityOverrides.forEach((cap,feature)->{

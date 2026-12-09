@@ -17,6 +17,14 @@ class EssentialsConfigTest {
   EssentialsConfig c=new EssentialsConfig();c.validate();assertFalse(c.shadersEnabled);assertEquals("planet:default",c.selectedShaderPack);
   c.shadersEnabled=true;c.selectedShaderPack="../unsafe";c.validate();assertTrue(c.shadersEnabled);assertEquals("",c.selectedShaderPack);
  }
+ @Test void invalidWaypointsAreDroppedAndValidWaypointsSurvive(){
+  EssentialsConfig c=new EssentialsConfig();
+  c.waypoints.put("Home",new Waypoint("minecraft:overworld",100,64,-200));
+  c.waypoints.put("../bad",new Waypoint("minecraft:overworld",0,64,0));
+  c.validate();
+  assertEquals(1,c.waypoints.size());
+  assertEquals(100,c.waypoints.get("Home").x);
+ }
  @Test void antiAliasingIsOptInAndSurvivesConfigValidation(){
   EssentialsConfig c=new EssentialsConfig();c.validate();assertFalse(c.antiAliasingEnabled);
   c.antiAliasingEnabled=true;c.validate();assertTrue(c.antiAliasingEnabled);

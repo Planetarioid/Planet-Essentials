@@ -62,6 +62,8 @@ public final class CommandCenterScreen extends Screen {
                 minecraft.setScreen(new ResourcePackSettingsScreen(this))));
         actions.add(new Action("SCREENSHOT MANAGER", "screenshots browse search sort open folder images",
                 () -> minecraft.setScreen(new ScreenshotManagerScreen(this))));
+        actions.add(new Action("WAYPOINT MANAGER", "waypoints locations coordinates distance dimension",
+                () -> minecraft.setScreen(new WaypointManagerScreen(this))));
         actions.add(new Action("SYSTEM CONTROLS", "diagnostics performance monitoring chunk scheduler", () ->
                 minecraft.setScreen(new SettingsCategoryScreen(this, "systems"))));
         actions.add(new Action("COMBAT FEATURES", "combo counter crosshair pvp", () ->

@@ -22,11 +22,12 @@ class ConfigMigratorTest {
   assertEquals("balanced",migrated.get("performancePreset").getAsString());
   assertTrue(migrated.get("resourcePackCategoryOverrides").isJsonObject());
   assertTrue(migrated.get("smartChunkSchedulerEnabled").getAsBoolean());
+  assertTrue(migrated.get("waypoints").isJsonObject());
  }
  @Test void migratesSchemaFiveToAllNewSettings()throws Exception{
   JsonObject old=new JsonObject();old.addProperty("schemaVersion",5);
   JsonObject migrated=ConfigMigrator.migrate(old);
-  assertEquals(11,migrated.get("schemaVersion").getAsInt());
+  assertEquals(12,migrated.get("schemaVersion").getAsInt());
   assertTrue(migrated.get("comboCounterEnabled").getAsBoolean());
   assertTrue(migrated.get("fpsHudEnabled").getAsBoolean());
   assertTrue(migrated.get("automaticServerProfilesEnabled").getAsBoolean());
