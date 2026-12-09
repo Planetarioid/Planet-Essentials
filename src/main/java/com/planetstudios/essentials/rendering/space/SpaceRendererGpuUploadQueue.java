@@ -47,7 +47,16 @@ public final class SpaceRendererGpuUploadQueue<T> {
         var iterator = pending.entrySet().iterator();
         while (iterator.hasNext() && batch.size() < maxRequests) {
             UploadRequest<T> request = iterator.next().getValue();
-            if (request.byteSize() > maxBytes - bytes) break;
+            if (request.byteSize() > maxBytes - bytes) {
+                // A single request may exceed the per-frame budget. Allow it
+                // when first in the batch so it cannot starve forever.
+                if (batch.isEmpty()) {
+                    batch.add(request);
+                    bytes += request.byteSize();
+                    iterator.remove();
+                }
+                break;
+            }
             batch.add(request);
             bytes += request.byteSize();
             iterator.remove();

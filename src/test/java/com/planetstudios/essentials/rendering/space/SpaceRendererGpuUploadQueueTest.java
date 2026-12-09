@@ -39,6 +39,17 @@ class SpaceRendererGpuUploadQueueTest {
                 batch.stream().map(SpaceRendererGpuUploadQueue.UploadRequest::payload).toList());
     }
 
+    @Test void allowsOneOversizedHeadRequestSoItCannotStarve() {
+        var queue = new SpaceRendererGpuUploadQueue<String>(4, 200);
+        assertTrue(queue.offer(token(0), "large", "large", 120));
+        assertTrue(queue.offer(token(1), "small", "small", 20));
+        var first = queue.pollBatch(2, 100);
+        assertEquals(1, first.size());
+        assertEquals("large", first.get(0).payload());
+        assertEquals(20, queue.queuedBytes());
+        assertEquals("small", queue.pollBatch(1, 100).get(0).payload());
+    }
+
     @Test void respectsPerBatchByteBudgetAndFifoOrder() {
         var queue = new SpaceRendererGpuUploadQueue<String>(4, 100);
         assertTrue(queue.offer(token(0), "opaque", "a", 30));

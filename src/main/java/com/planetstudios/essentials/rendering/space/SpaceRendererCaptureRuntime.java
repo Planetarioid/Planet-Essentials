@@ -101,22 +101,50 @@ public final class SpaceRendererCaptureRuntime {
     /** Drain on render thread; revision checks discard obsolete worker results before queueing uploads. */
     public static int drainCompletions() {
         if (!isCaptureEnabled()) return 0;
-        var results = SCHEDULER.drainCompletions(MAX_IN_FLIGHT);
         int queued = 0;
-        for (var result : results) {
+        int processed = 0;
+        while (processed < MAX_IN_FLIGHT) {
+            // Keep scheduler capacity reserved until the upload queue accepts
+            // the mesh. A full upload queue must apply backpressure, not discard
+            // completed section geometry.
+            var result = SCHEDULER.peekCompletion();
+            if (result == null) break;
             if (!result.succeeded()) {
+                SCHEDULER.pollCompletion();
+                processed++;
                 PlanetEssentials.LOGGER.warn("Space Renderer CPU mesh preparation failed for {}",
                         result.token().key(), result.failure());
                 continue;
             }
-            if (!SECTIONS.isCurrent(result.token())) continue;
-            SpaceRendererMesh mesh = result.value();
-            String queueMaterialKey = mesh.materialId() + "#" + mesh.layer().name() + "#" + mesh.source().stage().name();
-            if (UPLOADS.offer(result.token(), queueMaterialKey, mesh, mesh.source().estimatedCpuBytes())) {
-                queued++;
-            } else {
-                REJECTED_UPLOADS.incrementAndGet();
+            if (!SECTIONS.isCurrent(result.token())) {
+                SCHEDULER.pollCompletion();
+                processed++;
+                continue;
             }
+            SpaceRendererMesh mesh = result.value();
+            long byteSize = mesh.source().estimatedCpuBytes();
+            if (byteSize > UPLOADS.maxQueuedBytes()) {
+                SCHEDULER.pollCompletion();
+                processed++;
+                REJECTED_UPLOADS.incrementAndGet();
+                PlanetEssentials.LOGGER.warn(
+                        "Space Renderer mesh for {} exceeds the bounded CPU upload queue budget ({} bytes)",
+                        result.token().key(), byteSize);
+                continue;
+            }
+            String queueMaterialKey = mesh.materialId() + "#" + mesh.layer().name()
+                    + "#" + mesh.source().stage().name();
+            if (!UPLOADS.offer(result.token(), queueMaterialKey, mesh, byteSize)) {
+                // Leave this completion at the head. uploadPending frees queue
+                // space later in the frame and the next drain retries it.
+                break;
+            }
+            var consumed = SCHEDULER.pollCompletion();
+            if (consumed != result) {
+                throw new IllegalStateException("Space Renderer completion queue head changed during render-thread drain");
+            }
+            queued++;
+            processed++;
         }
         return queued;
     }

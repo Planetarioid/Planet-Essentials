@@ -51,6 +51,18 @@ public final class SpaceRendererMeshBuildScheduler<T> implements AutoCloseable {
         }
     }
 
+    /** Returns the next completed result without releasing its in-flight capacity. */
+    public BuildResult<T> peekCompletion() {
+        return completions.peek();
+    }
+
+    /** Removes the next completed result and releases its in-flight capacity. */
+    public BuildResult<T> pollCompletion() {
+        BuildResult<T> result = completions.poll();
+        if (result != null) capacity.release();
+        return result;
+    }
+
     public BuildResult<T> pollCompletion(long timeout, TimeUnit unit) throws InterruptedException {
         BuildResult<T> result = completions.poll(timeout, Objects.requireNonNull(unit, "unit"));
         if (result != null) capacity.release();
