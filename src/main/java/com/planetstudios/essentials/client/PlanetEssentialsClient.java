@@ -28,6 +28,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -53,9 +54,13 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EssentialsRuntime.initialize();
-        // Register Space Renderer pipelines independently of Prism shader packs.
-        SpaceRendererTerrainPipelines.initialize();
-        SpaceRendererVanillaPipelineCache.initialize();
+        // Register the experimental renderer's pipelines only when its
+        // explicit JVM opt-in is active; the default client pays no pipeline
+        // compilation cost for an unused terrain backend.
+        if (SpaceRendererCaptureRuntime.isCaptureEnabled()) {
+            SpaceRendererTerrainPipelines.initialize();
+            SpaceRendererVanillaPipelineCache.initialize();
+        }
         PrismTerrainChunkLifecycleEvents.registerFabricEvents();
 
         // Prism's built-in FXAA and optional shader-pack graph share the fullscreen executor.

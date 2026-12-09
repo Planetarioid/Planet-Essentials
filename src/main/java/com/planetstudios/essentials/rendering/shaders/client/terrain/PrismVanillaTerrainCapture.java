@@ -3,6 +3,7 @@ package com.planetstudios.essentials.rendering.shaders.client.terrain;
 import com.planetstudios.essentials.PlanetEssentials;
 import com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage;
 import com.planetstudios.essentials.rendering.shaders.client.ShaderPackRuntime;
+import com.planetstudios.essentials.rendering.space.SpaceRendererCaptureRuntime;
 import com.mojang.blaze3d.vertex.CompactVectorArray;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;

@@ -31,7 +31,6 @@ public final class SpaceRendererMeshBuildScheduler<T> implements AutoCloseable {
         completions = new ArrayBlockingQueue<>(maxInFlight);
         executor = new ThreadPoolExecutor(workers, workers, 0L, TimeUnit.MILLISECONDS,
                 new PriorityBlockingQueue<>(), factory, new ThreadPoolExecutor.AbortPolicy());
-        executor.prestartAllCoreThreads();
     }
 
     public boolean submit(SpaceRendererSectionManager.BuildToken token, double priority, Callable<T> build) {

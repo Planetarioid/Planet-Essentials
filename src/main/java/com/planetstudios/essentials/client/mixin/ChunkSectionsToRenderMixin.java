@@ -4,6 +4,7 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import com.planetstudios.essentials.rendering.shaders.client.ShaderPackRuntime;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainRenderGroupBoundary;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainReplacementRuntime;
+import com.planetstudios.essentials.rendering.space.SpaceRendererCaptureRuntime;
 import com.planetstudios.essentials.rendering.space.SpaceRendererRenderGroupBridge;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
