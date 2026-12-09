@@ -11,9 +11,8 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import java.util.IdentityHashMap;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -293,14 +292,21 @@ public final class SpaceRendererDrawExecutor {
         int submitted = 0;
         sectionUniforms.beginGroup(plan.frameSequence());
         try {
-            Map<SpaceRendererDrawPlan.DrawCommand, GpuBufferSlice> uniformSlices = new IdentityHashMap<>();
+            GpuBufferSlice[] uniformSlices = new GpuBufferSlice[plan.drawCount()];
+            int uniformWriteIndex = 0;
             sectionUniforms.beginUpload(plan.drawCount());
             for (SpaceRendererDrawPlan.Batch batch : plan.batches()) {
                 for (SpaceRendererDrawPlan.DrawCommand command : batch.draws()) {
+                    if (uniformWriteIndex >= uniformSlices.length) {
+                        throw new IllegalStateException("Space Renderer draw plan exceeded its uniform slice count");
+                    }
                     var section = command.draw().input().section();
-                    uniformSlices.put(command, sectionUniforms.upload(
-                            section.x(), section.y(), section.z(), cameraX, cameraY, cameraZ));
+                    uniformSlices[uniformWriteIndex++] = sectionUniforms.upload(
+                            section.x(), section.y(), section.z(), cameraX, cameraY, cameraZ);
                 }
+            }
+            if (uniformWriteIndex != uniformSlices.length) {
+                throw new IllegalStateException("Space Renderer draw plan did not fill its uniform slice array");
             }
             sectionUniforms.endUpload();
 
@@ -310,6 +316,7 @@ public final class SpaceRendererDrawExecutor {
                     new Vector3f(),
                     new Matrix4f());
 
+            int uniformReadIndex = 0;
             for (SpaceRendererDrawPlan.Batch batch : plan.batches()) {
                 pass.setPipeline(capturedSnapshot == null
                         ? pipelineForLayer(batch.layer())
@@ -324,35 +331,44 @@ public final class SpaceRendererDrawExecutor {
                 pass.bindTexture(BLOCK_ATLAS_SAMPLER, blockAtlas, blockAtlasSampler);
                 pass.bindTexture(LIGHTMAP_SAMPLER, lightmap, lightmapSampler);
 
+                if (batch.draws().isEmpty()) continue;
+                GpuBuffer batchVertexBuffer = batch.draws().getFirst().draw().mesh().vertexBuffer();
+                pass.setVertexBuffer(0, batchVertexBuffer);
+                if (batch.translucent()) {
+                    pass.setIndexBuffer(batch.draws().getFirst().sortedIndices().buffer(),
+                            VertexFormat.IndexType.SHORT);
+                } else {
+                    var sequential = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+                    int maximumIndexCount = 0;
+                    for (SpaceRendererDrawPlan.DrawCommand command : batch.draws()) {
+                        maximumIndexCount = Math.max(maximumIndexCount, command.indexCount());
+                    }
+                    pass.setIndexBuffer(sequential.getBuffer(maximumIndexCount), sequential.type());
+                }
+
                 for (SpaceRendererDrawPlan.DrawCommand command : batch.draws()) {
                     var draw = command.draw();
                     var mesh = draw.mesh();
-                    if (!mesh.isOpen()) {
-                        throw new IllegalStateException("Space Renderer draw plan references a retired mesh");
+                    if (!mesh.isOpen() || mesh.vertexBuffer() != batchVertexBuffer) {
+                        throw new IllegalStateException("Space Renderer batch references a retired or mismatched vertex buffer");
                     }
 
-                    GpuBufferSlice uniformSlice = uniformSlices.get(command);
-                    if (uniformSlice == null) {
+                    if (uniformReadIndex >= uniformSlices.length) {
                         throw new IllegalStateException("Space Renderer draw has no prepared section uniform slice");
                     }
+                    GpuBufferSlice uniformSlice = uniformSlices[uniformReadIndex++];
                     SpaceRendererSectionUniformBuffer.bind(pass, uniformSlice);
-
-                    pass.setVertexBuffer(0, mesh.vertexBuffer());
 
                     SpaceRendererSortedIndexBuffer sorted = command.sortedIndices();
                     if (batch.translucent()) {
                         if (sorted == null || !sorted.isOpen()
                                 || sorted.draw() != draw || sorted.indexCount() != command.indexCount()
-                                || !sorted.isValidRange()) {
+                                || !sorted.isValidRange()
+                                || sorted.buffer() != batch.draws().getFirst().sortedIndices().buffer()) {
                             throw new IllegalStateException("Translucent draw has no valid frame-owned sorted index buffer");
                         }
-                        pass.setIndexBuffer(sorted.buffer(), VertexFormat.IndexType.SHORT);
-                    } else {
-                        if (sorted != null) {
-                            throw new IllegalStateException("Opaque draw unexpectedly owns sorted indices");
-                        }
-                        var sequential = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
-                        pass.setIndexBuffer(sequential.getBuffer(command.indexCount()), sequential.type());
+                    } else if (sorted != null) {
+                        throw new IllegalStateException("Opaque draw unexpectedly owns sorted indices");
                     }
 
                     if (beforeFirstDraw != null) {
@@ -360,10 +376,13 @@ public final class SpaceRendererDrawExecutor {
                         beforeFirstDraw = null;
                     }
                     pass.drawIndexed(mesh.baseVertex(),
-                            batch.translucent() ? command.sortedIndices().firstIndex() : 0,
+                            batch.translucent() ? sorted.firstIndex() : 0,
                             command.indexCount(), 1);
                     submitted++;
                 }
+            }
+            if (uniformReadIndex != uniformSlices.length) {
+                throw new IllegalStateException("Space Renderer did not consume every prepared uniform slice");
             }
             return new SubmissionResult(plan.frameSequence(), submitted);
         } finally {
@@ -397,9 +416,15 @@ public final class SpaceRendererDrawExecutor {
             if (batch.translucent() != SpaceRendererDrawPlan.requiresSortedIndices(batch.layer())) {
                 throw new IllegalArgumentException("Terrain batch translucency does not match its vanilla layer");
             }
+            GpuBuffer batchVertexBuffer = null;
+            GpuBuffer batchSortedIndexBuffer = null;
             for (SpaceRendererDrawPlan.DrawCommand command : batch.draws()) {
                 var draw = command.draw();
                 var mesh = draw.mesh();
+                if (batchVertexBuffer == null) batchVertexBuffer = mesh.vertexBuffer();
+                else if (mesh.vertexBuffer() != batchVertexBuffer) {
+                    throw new IllegalStateException("Space Renderer batch spans multiple vertex buffers");
+                }
                 if (!mesh.isOpen() || mesh.vertexCount() <= 0 || mesh.vertexCount() % 4 != 0
                         || command.indexCount() != SpaceRendererDrawPlan.indexCount(mesh.vertexCount())) {
                     throw new IllegalStateException("Space Renderer draw plan contains an invalid or retired mesh");
@@ -411,6 +436,10 @@ public final class SpaceRendererDrawExecutor {
                             || !sorted.isValidRange()) {
                         throw new IllegalStateException(
                                 "Translucent draw has no valid frame-owned sorted index buffer");
+                    }
+                    if (batchSortedIndexBuffer == null) batchSortedIndexBuffer = sorted.buffer();
+                    else if (sorted.buffer() != batchSortedIndexBuffer) {
+                        throw new IllegalStateException("Space Renderer translucent batch spans multiple index buffers");
                     }
                 } else if (sorted != null) {
                     throw new IllegalStateException("Opaque draw unexpectedly owns sorted indices");
