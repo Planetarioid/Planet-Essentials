@@ -186,9 +186,22 @@ public final class SpaceRendererCaptureRuntime {
                         descriptor.materialId(), stage, layer.label(), index));
             }
         }
-        currentFrame = SpaceRendererFrameSnapshot.capture(sequence, inputs,
-                input -> GPU_CACHE.meshFor(input.section(), input.materialId(), input.stage(), layerFromLabel(input.layerId())),
-                cameraX, cameraY, cameraZ);
+        try {
+            currentFrame = SpaceRendererFrameSnapshot.capture(sequence, inputs,
+                    input -> GPU_CACHE.meshFor(input.section(), input.materialId(), input.stage(),
+                            layerFromLabel(input.layerId())),
+                    cameraX, cameraY, cameraZ);
+        } catch (RuntimeException failure) {
+            // Invalid sort metadata, an unsupported translucent section, or
+            // another preparation failure must never escape into vanilla's
+            // render callback. Keep the entire frame on vanilla instead.
+            currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
+            currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
+            PlanetEssentials.LOGGER.warn(
+                    "Space Renderer visible-frame preparation failed; retaining vanilla terrain rendering",
+                    failure);
+            return currentFrame;
+        }
         uploadSortedIndexBuffers(RenderSystem.getDevice());
         if (currentFrame.isComplete()) {
             try {
@@ -348,7 +361,7 @@ public final class SpaceRendererCaptureRuntime {
     public static void clearWorld(ClientLevel level) {
         if (level == null) return;
         String dimension = dimensionId(level);
-        long revisionCutoff = SECTIONS.maxRevisionForDimension(dimension);
+        long revisionCutoff = SECTIONS.maxRevision();
         SECTIONS.unloadDimension(dimension);
         UPLOADS.removeDimension(dimension);
         closeSortedIndexBuffers();

@@ -61,7 +61,7 @@ public final class SpaceRendererDrawExecutor {
                 cameraX, cameraY, cameraZ,
                 snapshot.blockAtlas(), snapshot.blockAtlasSampler(),
                 snapshot.lightmap(), snapshot.lightmapSampler(),
-                snapshot.defaultUniforms(), snapshot.modelView(), snapshot);
+                snapshot.defaultUniforms(), snapshot.modelView(), snapshot, null);
     }
 
     /**
@@ -141,12 +141,23 @@ public final class SpaceRendererDrawExecutor {
         }
 
         SubmissionResult submitted;
-        guard.beginSubmission();
         try (pass) {
-            submitted = submitGroup(pass, groupPlan, snapshot, sectionUniforms,
-                    cameraX, cameraY, cameraZ);
+            // The snapshot and plan were validated before opening the pass.
+            // Transition the guard immediately before the first indexed draw,
+            // not before harmless uniform/pipeline setup that can still fall
+            // back to vanilla safely.
+            submitted = submitInternal(pass, groupPlan, sectionUniforms,
+                    cameraX, cameraY, cameraZ,
+                    snapshot.blockAtlas(), snapshot.blockAtlasSampler(),
+                    snapshot.lightmap(), snapshot.lightmapSampler(),
+                    snapshot.defaultUniforms(), snapshot.modelView(), snapshot,
+                    guard::beginSubmission);
         } catch (RuntimeException failure) {
-            guard.failAfterSubmission();
+            if (guard.state() == SpaceRendererSubmissionGuard.State.PREPARED) {
+                guard.failBeforeSubmission();
+            } else {
+                guard.failAfterSubmission();
+            }
             return attemptFromFailure(guard, failure);
         }
 
@@ -217,7 +228,7 @@ public final class SpaceRendererDrawExecutor {
             GpuTextureView blockAtlas, GpuSampler blockAtlasSampler,
             GpuTextureView lightmap, GpuSampler lightmapSampler) {
         return submitInternal(pass, plan, sectionUniforms, cameraX, cameraY, cameraZ,
-                blockAtlas, blockAtlasSampler, lightmap, lightmapSampler, null, null, null);
+                blockAtlas, blockAtlasSampler, lightmap, lightmapSampler, null, null, null, null);
     }
 
     private static SubmissionResult submitInternal(RenderPass pass,
@@ -228,7 +239,8 @@ public final class SpaceRendererDrawExecutor {
             GpuTextureView lightmap, GpuSampler lightmapSampler,
             SpaceRendererVanillaPassSnapshot.DefaultUniformInputs capturedUniforms,
             Matrix4f capturedModelView,
-            SpaceRendererVanillaPassSnapshot capturedSnapshot) {
+            SpaceRendererVanillaPassSnapshot capturedSnapshot,
+            Runnable beforeFirstDraw) {
         RenderSystem.assertOnRenderThread();
         Objects.requireNonNull(pass, "pass");
         Objects.requireNonNull(plan, "plan");
@@ -294,6 +306,10 @@ public final class SpaceRendererDrawExecutor {
                         pass.setIndexBuffer(sequential.getBuffer(command.indexCount()), sequential.type());
                     }
 
+                    if (beforeFirstDraw != null) {
+                        beforeFirstDraw.run();
+                        beforeFirstDraw = null;
+                    }
                     pass.drawIndexed(mesh.baseVertex(), 0, command.indexCount(), 1);
                     submitted++;
                 }

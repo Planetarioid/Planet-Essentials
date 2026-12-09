@@ -39,23 +39,9 @@ public final class SpaceRendererSectionManager {
     public long currentRevision(SectionKey key) { return current.getOrDefault(Objects.requireNonNull(key, "key"), 0L); }
     public int trackedSectionCount() { return current.size(); }
 
-    /** Highest issued revision, including currently tracked sections. */
+    /** Highest revision ever issued, including sections already unloaded. */
     public long maxRevision() {
-        long maximum = 0;
-        for (long revision : current.values()) maximum = Math.max(maximum, revision);
-        return maximum;
-    }
-
-    /** Highest issued revision currently tracked in one dimension. */
-    public long maxRevisionForDimension(String dimensionId) {
-        Objects.requireNonNull(dimensionId, "dimensionId");
-        long maximum = 0;
-        for (var entry : current.entrySet()) {
-            if (entry.getKey().dimensionId().equals(dimensionId)) {
-                maximum = Math.max(maximum, entry.getValue());
-            }
-        }
-        return maximum;
+        return revisions.get();
     }
 
     public record SectionKey(String dimensionId, int x, int y, int z) {
