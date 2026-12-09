@@ -79,7 +79,7 @@ public final class WaypointManagerScreen extends Screen {
             return;
         }
         var position = minecraft.player.blockPosition();
-        String dimension = minecraft.level.dimension().location().toString();
+        String dimension = minecraft.level.dimension().identifier().toString();
         waypoints.put(name, new Waypoint(dimension, position.getX(), position.getY(), position.getZ()));
         EssentialsRuntime.save();
         nameField.setValue("");
@@ -121,7 +121,7 @@ public final class WaypointManagerScreen extends Screen {
 
     private String distanceText(Waypoint waypoint) {
         if (minecraft.player == null || minecraft.level == null
-                || !minecraft.level.dimension().location().toString().equals(waypoint.dimension)) {
+                || !minecraft.level.dimension().identifier().toString().equals(waypoint.dimension)) {
             return "different dimension";
         }
         double dx = minecraft.player.getX() - waypoint.x;
