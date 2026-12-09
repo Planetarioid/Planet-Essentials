@@ -2,6 +2,7 @@ package com.planetstudios.essentials.client;
 
 import com.planetstudios.essentials.EssentialsRuntime;
 import com.planetstudios.essentials.diagnostics.DiagnosticEventType;
+import com.planetstudios.essentials.diagnostics.GpuTelemetrySampler;
 import com.planetstudios.essentials.hud.HudWidgetRenderer;
 import com.planetstudios.essentials.config.ServerProfileManager;
 import com.planetstudios.essentials.rendering.ChunkSchedulingPolicy;
@@ -73,6 +74,7 @@ public final class PlanetEssentialsClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> record(DiagnosticEventType.CLIENT_STARTED));
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             record(DiagnosticEventType.CLIENT_STOPPING);
+            GpuTelemetrySampler.shutdown();
             PrismWorldPostProcessor.shutdown();
             ShaderPackRuntime.shutdown();
             SpaceRendererCaptureRuntime.shutdown();

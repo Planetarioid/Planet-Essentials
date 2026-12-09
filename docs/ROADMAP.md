@@ -125,12 +125,12 @@ Statuses: [ ] not started, [~] in progress / needs runtime validation, [x] imple
 - [x] Best-effort Minecraft process CPU and total system CPU load sampled at one-second intervals, displayed separately, and included in local benchmark exports; unsupported readings remain unavailable
 - [ ] CPU temperature where supported by the operating system/hardware
 - [x] Best-effort server latency sampling from the active player-list entry, unavailable when not exposed
-- [ ] GPU utilization and temperature where supported by the driver/platform
+- [~] Optional NVIDIA GPU utilization, temperature, and VRAM telemetry via nvidia-smi with active-renderer matching; other vendors remain unavailable pending dedicated providers
 - [x] Network latency history graph and local benchmark export, using server-provided latency when available
 - [x] Minecraft Java heap usage sampled with FPS and included in explicit local diagnostics exports
 - [x] System RAM usage sampled best-effort through the operating-system management bean, displayed in the analyzer, and included in local exports; unsupported platforms report unavailable rather than fabricated values
 - [x] Live FPS, process/system CPU, JVM/system-memory, server-latency, and per-frame frame-time history graphs in the Performance Analyzer; frame-time graph uses captured frame durations and marks slower frames by pacing thresholds
-- [~] Performance Analyzer graph layout and readability await in-game visual validation; GPU telemetry awaits a reliable provider
+- [~] Performance Analyzer includes a compact GPU history graph; NVIDIA telemetry uses an optional driver query and requires an active-renderer match. Layout, sensor availability, and runtime overhead await in-game validation
 - [ ] Clear unavailable-sensor states; never invent or imply unsupported sensor readings
 - [~] HUD widget visibility, nine anchors, X/Y offsets, scale (0.5x-2.0x), opacity, and portable presets; runtime visual validation remains pending. Colors, formatting, and compact/graph modes remain planned
 

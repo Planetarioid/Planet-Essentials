@@ -44,7 +44,7 @@ public final class DiagnosticsExporter {
         try {
             Files.createDirectories(exportDirectory);
             JsonObject root = new JsonObject();
-            root.addProperty("schemaVersion", 6);
+            root.addProperty("schemaVersion", 7);
             root.addProperty("exportType", "space-client-benchmark");
             root.addProperty("exportedAt", Instant.now().toString());
 
@@ -70,6 +70,14 @@ public final class DiagnosticsExporter {
                 item.addProperty("systemCpuAvailable", sample.systemCpuAvailable());
                 item.addProperty("networkLatencyMillis", sample.networkLatencyMillis());
                 item.addProperty("networkLatencyAvailable", sample.networkLatencyAvailable());
+                item.addProperty("gpuName", sample.gpuName());
+                item.addProperty("gpuUtilization", sample.gpuUtilization());
+                item.addProperty("gpuUtilizationAvailable", sample.gpuUtilizationAvailable());
+                item.addProperty("gpuTemperatureCelsius", sample.gpuTemperatureCelsius());
+                item.addProperty("gpuTemperatureAvailable", sample.gpuTemperatureAvailable());
+                item.addProperty("usedGpuMemoryBytes", sample.usedGpuMemoryBytes());
+                item.addProperty("totalGpuMemoryBytes", sample.totalGpuMemoryBytes());
+                item.addProperty("gpuMemoryAvailable", sample.gpuMemoryAvailable());
                 performance.add(item);
             }
             root.add("performanceSamples", performance);

@@ -39,8 +39,10 @@ public final class PerformanceMonitor {
         long maxHeap = runtime.maxMemory();
         SystemMemorySampler.Snapshot systemMemory = SystemMemorySampler.current();
         CpuTelemetrySampler.Snapshot cpu = CpuTelemetrySampler.current();
+        GpuTelemetrySampler.Snapshot gpu = GpuTelemetrySampler.current();
         samples.addLast(new PerformanceSample(Instant.now(), fps, usedHeap, maxHeap,
-                systemMemory.usedBytes(), systemMemory.totalBytes(), cpu.processLoad(), cpu.systemLoad(), networkLatencyMillis));
+                systemMemory.usedBytes(), systemMemory.totalBytes(), cpu.processLoad(), cpu.systemLoad(), networkLatencyMillis,
+                gpu.name(), gpu.utilization(), gpu.temperatureCelsius(), gpu.usedMemoryBytes(), gpu.totalMemoryBytes()));
     }
 
     /** Records one frame duration without reading the system wall clock. */

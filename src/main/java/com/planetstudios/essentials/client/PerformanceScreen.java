@@ -4,6 +4,7 @@ import com.planetstudios.essentials.EssentialsRuntime;
 import com.planetstudios.essentials.diagnostics.BottleneckAnalyzer;
 import com.planetstudios.essentials.diagnostics.DiagnosticsExporter;
 import com.planetstudios.essentials.diagnostics.FrameTimeSample;
+import com.planetstudios.essentials.diagnostics.GpuTelemetrySampler;
 import com.planetstudios.essentials.diagnostics.PerformanceMonitor;
 import com.planetstudios.essentials.diagnostics.PerformanceSample;
 import net.fabricmc.loader.api.FabricLoader;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.opengl.GL11;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -104,6 +106,8 @@ public final class PerformanceScreen extends Screen {
             metadata.put("operatingSystemVersion", System.getProperty("os.version", "unknown"));
             metadata.put("architecture", System.getProperty("os.arch", "unknown"));
             metadata.put("availableProcessors", Integer.toString(Runtime.getRuntime().availableProcessors()));
+            metadata.put("gpuRenderer", GpuTelemetrySampler.rendererName());
+            metadata.put("gpuTelemetryProvider", "Optional NVIDIA nvidia-smi; active renderer match required");
             metadata.put("maximumJvmHeapBytes", Long.toString(Runtime.getRuntime().maxMemory()));
             metadata.put("fabricLoaderVersion", FabricLoader.getInstance().getModContainer("fabricloader")
                     .map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("unknown"));
@@ -141,6 +145,7 @@ public final class PerformanceScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
+        GpuTelemetrySampler.setRendererName(GL11.glGetString(GL11.GL_RENDERER));
         graphics.drawCenteredString(font, title, width / 2, 18, 0xFFF4FAFF);
 
         String summary = String.format(Locale.ROOT,
@@ -179,18 +184,21 @@ public final class PerformanceScreen extends Screen {
                 latest == null || !latest.networkLatencyAvailable()
                         ? "PING n/a" : "PING " + latest.networkLatencyMillis() + " ms",
                 fpsSamples, "ping");
-        drawCompactGraph(graphics, leftGraphX, 220, GRAPH_WIDTH, 68, "FRAME TIME HISTORY",
-                frameSamples.isEmpty() ? "WAITING FOR FRAME SAMPLES"
+        drawCompactGraph(graphics, leftGraphX, 220, compactWidth, 68, "FRAME TIME",
+                frameSamples.isEmpty() ? "WAITING" 
                         : String.format(Locale.ROOT, "NOW %.2f ms", frameSamples.getLast().milliseconds()),
                 fpsSamples, "frame");
+        drawCompactGraph(graphics, rightGraphX, 220, compactWidth, 68, "GPU LOAD",
+                latest == null ? "n/a" : formatGpuDetail(latest),
+                fpsSamples, "gpu");
 
         graphics.drawCenteredString(font, String.format(Locale.ROOT,
                 "FRAME TIME  p50 %.2f ms  |  p95 %.2f ms  |  p99 %.2f ms  |  WORST %.2f ms",
-                p50, p95, p99, worstFrameTime), width / 2, 300, 0xFFB9D4EC);
+                p50, p95, p99, worstFrameTime), width / 2, 292, 0xFFB9D4EC);
         graphics.drawCenteredString(font, "BOTTLENECK ESTIMATE: " + finding.description(),
-                width / 2, 316, 0xFFFFC98B);
+                width / 2, 308, 0xFFFFC98B);
         graphics.drawCenteredString(font, "PRESET: " + EssentialsRuntime.config().performancePreset.toUpperCase(Locale.ROOT),
-                width / 2, 332, 0xFF8FAFC8);
+                width / 2, 324, 0xFF8FAFC8);
         graphics.drawCenteredString(font, exportStatus, width / 2, height - 84, 0xFF8FAFC8);
         graphics.drawCenteredString(font,
                 "Benchmark includes mod versions, vanilla options, resource packs, heap, FPS, frame times and events.",
@@ -217,7 +225,7 @@ public final class PerformanceScreen extends Screen {
             }
             return;
         }
-        int stride = ("cpu".equals(metric) || "memory".equals(metric)) ? 2 : 1;
+        int stride = ("cpu".equals(metric) || "memory".equals(metric) || "gpu".equals(metric)) ? 2 : 1;
         int count = Math.min(samples.size(), plotWidth / stride);
         int start = samples.size() - count;
         for (int i = 0; i < count; i++) {
@@ -250,6 +258,16 @@ public final class PerformanceScreen extends Screen {
                 int barHeight = (int) Math.round(Math.min(1.0, sample.networkLatencyMillis() / 250.0) * plotHeight);
                 graphics.fill(barX, plotBottom - barHeight, barX + 1, plotBottom,
                         sample.networkLatencyMillis() >= 150 ? 0xFFFFA45B : 0xFF65D6A3);
+            } else if ("gpu".equals(metric)) {
+                if (sample.gpuUtilizationAvailable()) {
+                    int barHeight = (int) Math.round(sample.gpuUtilization() * plotHeight);
+                    graphics.fill(barX, plotBottom - barHeight, barX + 1, plotBottom, 0xFF56C8FF);
+                }
+                if (sample.gpuMemoryAvailable()) {
+                    int barHeight = (int) Math.round(
+                            Math.min(1.0, (double) sample.usedGpuMemoryBytes() / sample.totalGpuMemoryBytes()) * plotHeight);
+                    graphics.fill(barX + 1, plotBottom - barHeight, barX + 2, plotBottom, 0xFFB58BFF);
+                }
             }
         }
     }
@@ -360,6 +378,18 @@ public final class PerformanceScreen extends Screen {
 
     private static String formatPercent(double load, boolean available) {
         return available ? String.format(Locale.ROOT, "%.0f%%", load * 100.0) : "n/a";
+    }
+
+    private static String formatGpuDetail(PerformanceSample sample) {
+        String utilization = formatPercent(sample.gpuUtilization(), sample.gpuUtilizationAvailable());
+        String temperature = sample.gpuTemperatureAvailable()
+                ? sample.gpuTemperatureCelsius() + "C" : "n/a";
+        String memory = sample.gpuMemoryAvailable()
+                ? String.format(Locale.ROOT, "%.1f/%.1fG",
+                        sample.usedGpuMemoryBytes() / (1024.0 * 1024.0 * 1024.0),
+                        sample.totalGpuMemoryBytes() / (1024.0 * 1024.0 * 1024.0))
+                : "VRAM n/a";
+        return utilization + " " + temperature + " " + memory;
     }
 
     private static String formatMemory(long bytes) {
