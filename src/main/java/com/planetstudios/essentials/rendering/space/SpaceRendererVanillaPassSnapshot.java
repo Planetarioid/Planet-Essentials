@@ -193,9 +193,18 @@ public record SpaceRendererVanillaPassSnapshot(
                 passOptions.colorClear(),
                 depthAttachment.orElse(null),
                 passOptions.depthClear());
-        scissor.applyTo(pass);
-        viewport.apply();
-        return pass;
+        try {
+            scissor.applyTo(pass);
+            viewport.apply();
+            return pass;
+        } catch (RuntimeException | Error setupFailure) {
+            try {
+                pass.close();
+            } catch (RuntimeException | Error closeFailure) {
+                setupFailure.addSuppressed(closeFailure);
+            }
+            throw setupFailure;
+        }
     }
 
     /**

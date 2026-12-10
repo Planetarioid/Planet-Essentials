@@ -57,7 +57,11 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
         try {
             return new PrismTerrainGpuMesh(data, buffer, 0, buffer::close);
         } catch (RuntimeException | Error failure) {
-            buffer.close();
+            try {
+                buffer.close();
+            } catch (RuntimeException | Error closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
             throw failure;
         }
     }
