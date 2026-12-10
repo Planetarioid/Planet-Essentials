@@ -313,24 +313,46 @@ public final class SpaceRendererCaptureRuntime {
     private static void uploadSortedIndexBuffers(GpuDevice device) {
         RenderSystem.assertOnRenderThread();
         if (device == null || !currentFrame.isComplete()) return;
-        List<SpaceRendererFrameSnapshot.SortedTranslucentDraw> sorted =
-                currentFrame.preparedTranslucentDraws();
-        if (sorted.isEmpty() || sorted.size() > MAX_SORTED_INDEX_DRAWS_PER_FRAME) return;
-        long requiredBytes = 0;
-        for (var draw : sorted) {
-            requiredBytes += (long) draw.indexCount() * Short.BYTES;
-            if (requiredBytes > MAX_SORTED_INDEX_BYTES_PER_FRAME) return;
-        }
-        sortedIndexOwnerDevice = device;
+        long sequence = currentFrame.frameSequence();
         try {
+            List<SpaceRendererFrameSnapshot.SortedTranslucentDraw> sorted =
+                    currentFrame.preparedTranslucentDraws();
+            if (sorted.isEmpty()) return;
+            if (sorted.size() > MAX_SORTED_INDEX_DRAWS_PER_FRAME) {
+                rejectSortedIndexFrame(sequence, "translucent draw count exceeded the per-frame limit");
+                return;
+            }
+            long requiredBytes = 0;
+            for (var draw : sorted) {
+                requiredBytes = Math.addExact(requiredBytes,
+                        (long) draw.indexCount() * Short.BYTES);
+                if (requiredBytes > MAX_SORTED_INDEX_BYTES_PER_FRAME) {
+                    rejectSortedIndexFrame(sequence, "translucent index data exceeded the per-frame byte budget");
+                    return;
+                }
+            }
+
+            sortedIndexOwnerDevice = device;
             List<SpaceRendererSortedIndexBuffer> uploaded =
                     SpaceRendererSortedIndexBuffer.uploadFrame(device, sorted);
             SORTED_INDEX_BUFFERS.addAll(uploaded);
-            for (var buffer : uploaded) sortedIndexBytes += buffer.gpuBytes();
+            for (SpaceRendererSortedIndexBuffer buffer : uploaded) {
+                sortedIndexBytes = Math.addExact(sortedIndexBytes, buffer.gpuBytes());
+            }
         } catch (RuntimeException | Error failure) {
             closeSortedIndexBuffers();
-            PlanetEssentials.LOGGER.warn("Space Renderer sorted translucent index upload failed", failure);
+            rejectSortedIndexFrame(sequence, "translucent index preparation failed");
+            PlanetEssentials.LOGGER.warn(
+                    "Space Renderer could not prepare sorted translucent indices; retaining vanilla for frame {}",
+                    sequence, failure);
         }
+    }
+
+    private static void rejectSortedIndexFrame(long sequence, String reason) {
+        currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
+        currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
+        PlanetEssentials.LOGGER.warn(
+                "Space Renderer is falling back to vanilla for frame {}: {}", sequence, reason);
     }
 
     /**
