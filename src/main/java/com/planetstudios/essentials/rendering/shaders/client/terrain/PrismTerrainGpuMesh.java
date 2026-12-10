@@ -54,7 +54,12 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
         GpuBuffer buffer=device.createBuffer(
                 () -> "Planet Prism terrain section " + data.sectionX()+","+data.sectionY()+","+data.sectionZ(),
                 GpuBuffer.USAGE_VERTEX, staging);
-        return new PrismTerrainGpuMesh(data, buffer, 0, buffer::close);
+        try {
+            return new PrismTerrainGpuMesh(data, buffer, 0, buffer::close);
+        } catch (RuntimeException | Error failure) {
+            buffer.close();
+            throw failure;
+        }
     }
     public int sectionX(){return sectionX;} public int sectionY(){return sectionY;} public int sectionZ(){return sectionZ;}
     public String materialId(){return materialId;}
@@ -103,6 +108,7 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
     @Override public void close() {
         RenderSystem.assertOnRenderThread();
         if(closed) return;
-        closed=true; releaseAction.run();
+        releaseAction.run();
+        closed=true;
     }
 }

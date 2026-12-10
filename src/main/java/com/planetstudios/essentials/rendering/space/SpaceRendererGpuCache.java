@@ -227,6 +227,9 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         if (ownerDevice == current) return;
         if (ownerDevice != null) {
             RuntimeException failure = null;
+            // Keep failed resources reachable and keep the old device identity
+            // until every close succeeds. A later frame can safely retry rather
+            // than silently abandoning an allocation from a replaced device.
             for (Entry entry : entries.values()) {
                 try { entry.mesh.close(); }
                 catch (RuntimeException closeFailure) {
@@ -234,18 +237,24 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
                     else failure.addSuppressed(closeFailure);
                 }
             }
-            entries.clear();
-            currentBytes = 0;
-            if (storage != null) {
-                try { storage.close(); }
-                catch (RuntimeException closeFailure) {
-                    if (failure == null) failure = closeFailure;
-                    else failure.addSuppressed(closeFailure);
+            if (failure == null) {
+                entries.clear();
+                currentBytes = 0;
+            }
+            if (failure == null && storage != null) {
+                try {
+                    storage.close();
+                    storage = null;
+                } catch (RuntimeException closeFailure) {
+                    failure = closeFailure;
                 }
-                storage = null;
             }
             if (failure != null) {
-                PlanetEssentials.LOGGER.warn("Space Renderer could not close every mesh from the replaced GPU device", failure);
+                PlanetEssentials.LOGGER.warn(
+                        "Space Renderer could not close every resource from the replaced GPU device; retrying on a later frame",
+                        failure);
+                throw new IllegalStateException(
+                        "Space Renderer GPU device replacement cleanup is incomplete", failure);
             }
         }
         ownerDevice = current;
