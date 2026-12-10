@@ -28,8 +28,8 @@ public final class SpaceRendererCaptureRuntime {
     private static final long MAX_UPLOAD_BYTES = 128L * 1024 * 1024;
     private static final int MAX_PENDING_BUILD_ENTRIES = 2048;
     private static final long MAX_PENDING_BUILD_BYTES = 64L * 1024 * 1024;
-    private static final long MAX_SORTED_INDEX_BYTES_PER_FRAME = 32L * 1024 * 1024;
-    private static final int MAX_SORTED_INDEX_DRAWS_PER_FRAME = 4096;
+    private static final long MAX_SORTED_INDEX_BYTES_PER_FRAME = SpaceRendererFrameSnapshot.MAX_SORTED_INDEX_BYTES_PER_FRAME;
+    private static final int MAX_SORTED_INDEX_DRAWS_PER_FRAME = SpaceRendererFrameSnapshot.MAX_SORTED_INDEX_DRAWS_PER_FRAME;
     private static final SpaceRendererSectionManager SECTIONS = new SpaceRendererSectionManager();
     private static final SpaceRendererMeshBuildScheduler<SpaceRendererMesh> SCHEDULER =
             new SpaceRendererMeshBuildScheduler<>(WORKERS, MAX_IN_FLIGHT, threadFactory());

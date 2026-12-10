@@ -18,6 +18,8 @@ import java.util.function.Function;
  * eligible for takeover; vanilla remains the authoritative fallback.
  */
 public final class SpaceRendererFrameSnapshot {
+    public static final int MAX_SORTED_INDEX_DRAWS_PER_FRAME = 4096;
+    public static final long MAX_SORTED_INDEX_BYTES_PER_FRAME = 32L * 1024 * 1024;
     private final long sequence;
     private final List<Draw> draws;
     private final int requiredDraws;
@@ -127,7 +129,6 @@ public final class SpaceRendererFrameSnapshot {
         }
         SpaceRendererFrameSnapshot base = capture(sequence, inputs, meshLookup);
         if (!base.isComplete()) return base;
-        base.estimatedSortedIndexBytes();
         return base.withSortedTranslucentDraws(cameraX, cameraY, cameraZ);
     }
 
@@ -141,6 +142,12 @@ public final class SpaceRendererFrameSnapshot {
         if (!isComplete()) throw new IllegalStateException("Incomplete terrain frame cannot be sorted for submission");
         if (!Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)) {
             throw new IllegalArgumentException("Camera position must be finite");
+        }
+        if (translucentDrawCount() > MAX_SORTED_INDEX_DRAWS_PER_FRAME) {
+            throw new IllegalStateException("Translucent draw count exceeds the per-frame index limit");
+        }
+        if (estimatedSortedIndexBytes() > MAX_SORTED_INDEX_BYTES_PER_FRAME) {
+            throw new IllegalStateException("Translucent index data exceeds the per-frame byte budget");
         }
         List<SortedTranslucentDraw> sorted = new ArrayList<>();
         for (Draw draw : draws) {

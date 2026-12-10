@@ -60,6 +60,11 @@ class SpaceRendererFrameSnapshotTest {
         assertEquals("translucent", input.layerId());
     }
 
+    @Test void sortedIndexBudgetsAreCentralizedAndBounded() {
+        assertEquals(4096, SpaceRendererFrameSnapshot.MAX_SORTED_INDEX_DRAWS_PER_FRAME);
+        assertEquals(32L * 1024 * 1024, SpaceRendererFrameSnapshot.MAX_SORTED_INDEX_BYTES_PER_FRAME);
+    }
+
     @Test void estimatesSortedIndexBytesBeforeAllocatingIndices() {
         assertEquals(12, SpaceRendererFrameSnapshot.sortedIndexBytesForVertexCount(4));
         assertEquals(196_608, SpaceRendererFrameSnapshot.sortedIndexBytesForVertexCount(65_536));
