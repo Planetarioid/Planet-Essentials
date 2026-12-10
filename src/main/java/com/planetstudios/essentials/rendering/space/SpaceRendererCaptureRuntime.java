@@ -283,17 +283,21 @@ public final class SpaceRendererCaptureRuntime {
         try {
             currentFrame = SpaceRendererFrameSnapshot.capture(sequence, inputs,
                     input -> GPU_CACHE.meshFor(input.section(), input.materialId(), input.stage(),
-                            layerFromLabel(input.layerId()), SECTIONS.currentRevision(input.section())),
-                    cameraX, cameraY, cameraZ);
-        } catch (RuntimeException failure) {
-            // Invalid sort metadata, an unsupported translucent section, or
-            // another preparation failure must never escape into vanilla's
-            // render callback. Keep the entire frame on vanilla instead.
-            currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
-            currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
-            PlanetEssentials.LOGGER.warn(
-                    "Space Renderer visible-frame preparation failed; retaining vanilla terrain rendering",
-                    failure);
+                            layerFromLabel(input.layerId()), SECTIONS.currentRevision(input.section())));
+            if (currentFrame.isComplete()) {
+                int translucentDraws = currentFrame.translucentDrawCount();
+                if (translucentDraws > MAX_SORTED_INDEX_DRAWS_PER_FRAME) {
+                    rejectSortedIndexFrame(sequence, "translucent draw count exceeded the per-frame limit");
+                } else if (currentFrame.estimatedSortedIndexBytes() > MAX_SORTED_INDEX_BYTES_PER_FRAME) {
+                    rejectSortedIndexFrame(sequence, "translucent index data exceeded the per-frame byte budget");
+                } else {
+                    currentFrame = currentFrame.withSortedTranslucentDraws(cameraX, cameraY, cameraZ);
+                }
+            }
+        } catch (RuntimeException | Error failure) {
+            // Invalid sort metadata or an unsupported translucent section must
+            // never escape into vanilla's render callback. Keep this frame on vanilla.
+            rejectSortedIndexFrame(sequence, "translucent index preflight or sorting failed", failure);
             return currentFrame;
         }
         uploadSortedIndexBuffers(RenderSystem.getDevice());

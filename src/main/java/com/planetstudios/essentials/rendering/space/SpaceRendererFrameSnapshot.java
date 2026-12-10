@@ -2,6 +2,7 @@ package com.planetstudios.essentials.rendering.space;
 
 import com.planetstudios.essentials.rendering.shaders.client.PrismFrameStage;
 import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainGpuMesh;
+import com.planetstudios.essentials.rendering.shaders.client.terrain.PrismTerrainTranslucentSorter;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 
 import java.nio.ByteBuffer;
@@ -75,6 +76,48 @@ public final class SpaceRendererFrameSnapshot {
     /** Camera-sorted translucent index plans captured for this frame, if camera-aware capture was used. */
     public List<SortedTranslucentDraw> preparedTranslucentDraws() { return preparedTranslucentDraws; }
 
+    /** Number of visible translucent/tripwire section draws requiring sorted indices. */
+    public int translucentDrawCount() {
+        int count = 0;
+        for (Draw draw : draws) {
+            if (requiresTranslucentSort(draw.input().layerId())) count++;
+        }
+        return count;
+    }
+
+    /** Estimates packed 16-bit index bytes before allocating per-draw sorted arrays. */
+    public long estimatedSortedIndexBytes() {
+        long total = 0;
+        for (Draw draw : draws) {
+            if (requiresTranslucentSort(draw.input().layerId())) {
+                total = Math.addExact(total, sortedIndexBytesForVertexCount(draw.mesh().vertexCount()));
+            }
+        }
+        return total;
+    }
+
+    static long sortedIndexBytesForVertexCount(int vertexCount) {
+        if (vertexCount <= 0 || vertexCount % 4 != 0) {
+            throw new IllegalArgumentException("Translucent terrain vertex count must contain complete quads");
+        }
+        long quadCount = vertexCount / 4L;
+        if (quadCount > PrismTerrainTranslucentSorter.MAX_UNSIGNED_SHORT_QUADS) {
+            throw new IllegalArgumentException("Translucent section exceeds the unsigned-short quad index limit");
+        }
+        return Math.multiplyExact(Math.multiplyExact(quadCount, 6L), Short.BYTES);
+    }
+
+    /** Builds this complete frame's camera-dependent translucent index plans after budget preflight. */
+    public SpaceRendererFrameSnapshot withSortedTranslucentDraws(
+            double cameraX, double cameraY, double cameraZ) {
+        if (!isComplete()) throw new IllegalStateException("Incomplete terrain frame cannot be sorted for submission");
+        if (!Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)) {
+            throw new IllegalArgumentException("Camera position must be finite");
+        }
+        return new SpaceRendererFrameSnapshot(sequence, draws, requiredDraws,
+                missingMeshes, sortedTranslucentDraws(cameraX, cameraY, cameraZ));
+    }
+
     /** Captures and prepares translucent quad order using this frame's camera position. */
     public static SpaceRendererFrameSnapshot capture(long sequence,
             List<DrawInput> inputs, Function<DrawInput, PrismTerrainGpuMesh> meshLookup,
@@ -84,8 +127,8 @@ public final class SpaceRendererFrameSnapshot {
         }
         SpaceRendererFrameSnapshot base = capture(sequence, inputs, meshLookup);
         if (!base.isComplete()) return base;
-        return new SpaceRendererFrameSnapshot(sequence, base.draws, base.requiredDraws,
-                base.missingMeshes, base.sortedTranslucentDraws(cameraX, cameraY, cameraZ));
+        base.estimatedSortedIndexBytes();
+        return base.withSortedTranslucentDraws(cameraX, cameraY, cameraZ);
     }
 
     /**

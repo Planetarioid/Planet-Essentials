@@ -212,7 +212,7 @@ public final class SpaceRendererSectionUniformBuffer implements AutoCloseable {
         if (frameOpen) {
             throw new IllegalStateException("Cannot close Space Renderer uniform buffer during an open frame");
         }
-        ring.close();
         closed = true;
+        ring.close();
     }
 }

@@ -104,8 +104,8 @@ public final class SpaceRendererGpuStorage implements AutoCloseable {
         if (allocator.allocationCount() != 0) {
             throw new IllegalStateException("Cannot close shared terrain storage while mesh regions remain live");
         }
-        vertexBuffer.close();
         closed = true;
+        vertexBuffer.close();
     }
 
     /** One live region lease. Close is idempotent and must run after GPU use has retired. */
@@ -132,8 +132,8 @@ public final class SpaceRendererGpuStorage implements AutoCloseable {
         public void close() {
             RenderSystem.assertOnRenderThread();
             if (closed) return;
-            owner.release(allocation);
             closed = true;
+            owner.release(allocation);
         }
     }
 }

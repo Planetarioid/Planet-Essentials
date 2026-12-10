@@ -144,8 +144,8 @@ public final class SpaceRendererSortedIndexBuffer implements AutoCloseable {
         private void close() {
             RenderSystem.assertOnRenderThread();
             if (closed) return;
-            buffer.close();
             closed = true;
+            buffer.close();
         }
     }
 }

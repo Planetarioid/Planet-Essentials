@@ -60,6 +60,18 @@ class SpaceRendererFrameSnapshotTest {
         assertEquals("translucent", input.layerId());
     }
 
+    @Test void estimatesSortedIndexBytesBeforeAllocatingIndices() {
+        assertEquals(12, SpaceRendererFrameSnapshot.sortedIndexBytesForVertexCount(4));
+        assertEquals(196_608, SpaceRendererFrameSnapshot.sortedIndexBytesForVertexCount(65_536));
+    }
+
+    @Test void rejectsTranslucentSectionsBeyondUnsignedShortQuadLimitBeforeSorting() {
+        assertThrows(IllegalArgumentException.class,
+                () -> SpaceRendererFrameSnapshot.sortedIndexBytesForVertexCount(65_540));
+        assertThrows(IllegalArgumentException.class,
+                () -> SpaceRendererFrameSnapshot.sortedIndexBytesForVertexCount(5));
+    }
+
     @Test void requiresPositiveFrameSequence() {
         assertThrows(IllegalArgumentException.class, () -> SpaceRendererFrameSnapshot.empty(0));
     }
