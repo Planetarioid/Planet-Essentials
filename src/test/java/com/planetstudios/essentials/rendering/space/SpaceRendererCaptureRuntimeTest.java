@@ -18,6 +18,14 @@ class SpaceRendererCaptureRuntimeTest {
     }
 
     @Test
+    void sortedIndexRejectionLoggingIsRateLimitedWithoutHidingNewReasons() {
+        assertTrue(SpaceRendererCaptureRuntime.shouldLogSortedIndexRejection(null, -1, "budget", 1));
+        assertFalse(SpaceRendererCaptureRuntime.shouldLogSortedIndexRejection("budget", 1, "budget", 120));
+        assertTrue(SpaceRendererCaptureRuntime.shouldLogSortedIndexRejection("budget", 1, "budget", 121));
+        assertTrue(SpaceRendererCaptureRuntime.shouldLogSortedIndexRejection("budget", 1, "unsupported", 2));
+    }
+
+    @Test
     void deferredBuildKeysRemainDistinctAcrossNativeLayers() {
         assertNotEquals(
                 SpaceRendererCaptureRuntime.buildQueueKey(

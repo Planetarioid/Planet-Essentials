@@ -103,6 +103,7 @@ public final class PrismTerrainGpuMesh implements AutoCloseable {
     @Override public void close() {
         RenderSystem.assertOnRenderThread();
         if(closed) return;
-        closed=true; releaseAction.run();
+        releaseAction.run();
+        closed=true;
     }
 }

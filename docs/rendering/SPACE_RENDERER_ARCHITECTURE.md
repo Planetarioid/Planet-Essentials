@@ -72,3 +72,6 @@ Space Renderer is Planet Studios' independent terrain renderer for Planet Essent
 Sodium's public repository currently uses PolyForm Shield 1.0.0 rather than an unrestricted permissive license. Space Renderer therefore implements general rendering concepts independently instead of copying or repackaging Sodium source code. Review the official [Sodium repository](https://github.com/CaffeineMC/sodium) and [license](https://github.com/CaffeineMC/sodium/blob/dev/LICENSE.md) before any source reuse.
 
 GPU terrain storage is allocated only on the first valid mesh upload. Merely opening a world or initializing the renderer does not reserve the full GPU arena.
+
+
+Translucent quad sorting uses 16-bit per-mesh indices. A section exceeding 16,384 quads, or a frame exceeding the 32 MiB sorted-index budget / 4,096 sorted-draw budget, rejects Space Renderer for that frame and leaves vanilla authoritative. This is a deliberate bounded fallback, not a truncated draw.

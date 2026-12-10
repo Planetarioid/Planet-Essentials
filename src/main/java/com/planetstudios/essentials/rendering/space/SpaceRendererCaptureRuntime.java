@@ -40,6 +40,8 @@ public final class SpaceRendererCaptureRuntime {
     private static final AtomicLong REJECTED_UPLOADS = new AtomicLong();
     private static final AtomicLong REJECTED_MESH_BUILDS = new AtomicLong();
     private static final AtomicLong FAILED_GPU_UPLOADS = new AtomicLong();
+    private static volatile String lastSortedIndexRejectReason;
+    private static volatile long lastSortedIndexRejectFrame = -1;
     private static final AtomicLong FRAME_SEQUENCE = new AtomicLong();
     private static final SpaceRendererGpuCache GPU_CACHE = new SpaceRendererGpuCache();
     private static volatile SpaceRendererFrameSnapshot currentFrame = SpaceRendererFrameSnapshot.empty(1);
@@ -313,11 +315,15 @@ public final class SpaceRendererCaptureRuntime {
     private static void uploadSortedIndexBuffers(GpuDevice device) {
         RenderSystem.assertOnRenderThread();
         if (device == null || !currentFrame.isComplete()) return;
-        long sequence = currentFrame.frameSequence();
+        long sequence = currentFrame.sequence();
         try {
             List<SpaceRendererFrameSnapshot.SortedTranslucentDraw> sorted =
                     currentFrame.preparedTranslucentDraws();
-            if (sorted.isEmpty()) return;
+            if (sorted.isEmpty()) {
+                lastSortedIndexRejectReason = null;
+                lastSortedIndexRejectFrame = -1;
+                return;
+            }
             if (sorted.size() > MAX_SORTED_INDEX_DRAWS_PER_FRAME) {
                 rejectSortedIndexFrame(sequence, "translucent draw count exceeded the per-frame limit");
                 return;
@@ -339,20 +345,40 @@ public final class SpaceRendererCaptureRuntime {
             for (SpaceRendererSortedIndexBuffer buffer : uploaded) {
                 sortedIndexBytes = Math.addExact(sortedIndexBytes, buffer.gpuBytes());
             }
+            lastSortedIndexRejectReason = null;
+            lastSortedIndexRejectFrame = -1;
         } catch (RuntimeException | Error failure) {
             closeSortedIndexBuffers();
-            rejectSortedIndexFrame(sequence, "translucent index preparation failed");
-            PlanetEssentials.LOGGER.warn(
-                    "Space Renderer could not prepare sorted translucent indices; retaining vanilla for frame {}",
-                    sequence, failure);
+            rejectSortedIndexFrame(sequence, "translucent index preparation failed", failure);
         }
     }
 
     private static void rejectSortedIndexFrame(long sequence, String reason) {
+        rejectSortedIndexFrame(sequence, reason, null);
+    }
+
+    private static void rejectSortedIndexFrame(long sequence, String reason, Throwable failure) {
         currentFrame = SpaceRendererFrameSnapshot.empty(sequence);
         currentDrawPlan = SpaceRendererDrawPlan.empty(sequence);
-        PlanetEssentials.LOGGER.warn(
-                "Space Renderer is falling back to vanilla for frame {}: {}", sequence, reason);
+        if (shouldLogSortedIndexRejection(
+                lastSortedIndexRejectReason, lastSortedIndexRejectFrame, reason, sequence)) {
+            if (failure == null) {
+                PlanetEssentials.LOGGER.warn(
+                        "Space Renderer is falling back to vanilla for frame {}: {}", sequence, reason);
+            } else {
+                PlanetEssentials.LOGGER.warn(
+                        "Space Renderer is falling back to vanilla for frame {}: {}", sequence, reason, failure);
+            }
+            lastSortedIndexRejectReason = reason;
+            lastSortedIndexRejectFrame = sequence;
+        }
+    }
+
+    static boolean shouldLogSortedIndexRejection(
+            String previousReason, long previousFrame, String reason, long sequence) {
+        Objects.requireNonNull(reason, "reason");
+        return !reason.equals(previousReason) || previousFrame < 0
+                || sequence < previousFrame || sequence - previousFrame >= 120;
     }
 
     /**
