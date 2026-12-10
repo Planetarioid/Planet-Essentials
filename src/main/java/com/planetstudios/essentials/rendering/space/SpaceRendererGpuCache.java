@@ -305,12 +305,14 @@ public final class SpaceRendererGpuCache implements AutoCloseable {
         RenderSystem.assertOnRenderThread();
         if (closed) return;
         clear();
-        ownerDevice = null;
         if (storage != null) {
             SpaceRendererGpuStorage retiringStorage = storage;
-            storage = null;
+            // Keep the owner reference until the retirement task is accepted.
+            // If queueing fails, a later close can retry instead of leaking it.
             RenderSystem.queueFencedTask(retiringStorage::close);
+            storage = null;
         }
+        ownerDevice = null;
         closed = true;
     }
     private record Key(SpaceRendererSectionManager.SectionKey section, String material, PrismFrameStage stage, ChunkSectionLayer layer) {}

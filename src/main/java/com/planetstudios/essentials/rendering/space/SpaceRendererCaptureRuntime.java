@@ -542,13 +542,15 @@ public final class SpaceRendererCaptureRuntime {
 
     public static void shutdown() {
         if (closed) return;
-        closed = true;
         pipelinesInitialized = false;
         clearAll();
         // clearAll retires cached meshes; close the shared vertex arena after
         // that cleanup has been queued so its backing GPU buffer is not leaked.
         queueGpu(GPU_CACHE::close);
         SCHEDULER.close();
+        // Mark shutdown complete only after every cleanup action was accepted.
+        // A synchronous failure leaves the runtime retryable on the next call.
+        closed = true;
     }
 
     private static void queueGpu(Runnable action) {

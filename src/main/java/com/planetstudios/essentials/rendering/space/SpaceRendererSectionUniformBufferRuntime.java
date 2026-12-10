@@ -47,10 +47,13 @@ public final class SpaceRendererSectionUniformBufferRuntime {
 
     private static void closeOwnedBuffer() {
         SpaceRendererSectionUniformBuffer retiring = buffer;
-        buffer = null;
-        ownerDevice = null;
         if (retiring != null) {
+            // Preserve the device-bound reference until close succeeds. If a
+            // mapped frame is still active or the device rejects disposal,
+            // acquire/shutdown can retry on the render thread.
             retiring.close();
         }
+        buffer = null;
+        ownerDevice = null;
     }
 }
