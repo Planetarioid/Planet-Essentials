@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 
 /** Rebuilds vanilla-compatible far-to-near quad indices for captured translucent sections. */
 public final class PrismTerrainTranslucentSorter {
-    private static final int MAX_UNSIGNED_SHORT_QUADS = (0x1_0000 / 4);
+    public static final int MAX_UNSIGNED_SHORT_QUADS = (0x1_0000 / 4);
 
     private PrismTerrainTranslucentSorter() {}
 
